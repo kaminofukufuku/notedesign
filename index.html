@@ -1,1395 +1,1835 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <title>ふくふくハウジング (屋根ズレ・ドラッグ変形対応版)</title>
-    <!-- Three.js (3Dプレビュー用) -->
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/DragControls.js"></script>
-    
-    <style>
-        .papercraft-app { font-family: sans-serif; background-color: transparent; padding: 0; box-sizing: border-box; }
-        .app-layout { display: flex; flex-direction: column; gap: 10px; max-width: 100%; margin: 0 auto; }
-        .controls { background: #f8f9fa; padding: 10px 15px; border-radius: 6px; border: 1px solid #ddd; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
-        .control-group { display: flex; flex-direction: column; }
-        .papercraft-app label { font-size: 11px; color: #555; font-weight: bold; margin-bottom: 3px; }
-        .papercraft-app input, .papercraft-app select { width: 65px; margin-top: 0; padding: 4px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; }
-        .papercraft-app select { width: auto; cursor: pointer; }
-        
-        .btn-group { display: flex; margin-top: 0; flex: 1; gap: 6px; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; }
-        .papercraft-app button { padding: 6px 10px; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; width: auto; font-size: 11px; transition: background-color 0.2s; white-space: nowrap; flex: 0 1 auto;}
-        .btn-pdf { background-color: #28a745; }
-        .btn-pdf:hover { background-color: #218838; }
-        .btn-win { background-color: #007bff; }
-        .btn-door { background-color: #17a2b8; }
-        .btn-dup { background-color: #ffc107; color: #333 !important; }
-        .btn-del { background-color: #dc3545; }
-        
-        .dimension-info { background: #e9ecef; padding: 10px 15px; border-radius: 6px; border: 1px solid #ddd; font-size: 13px; color: #333; font-weight: bold; }
-        
-        .view-container { display: flex; gap: 10px; flex-wrap: wrap; }
-        .view-box { flex: 1; min-width: 280px; background: white; padding: 10px; border-radius: 6px; border: 1px solid #ddd; }
-        .view-title { margin-top: 0; font-size: 13px; border-bottom: 1px solid #eee; padding-bottom: 5px; margin-bottom: 8px; color: #333; font-weight: bold;}
-        
-        #svg-preview { width: 100%; height: 620px; overflow: auto; background-color: #fafafa; border: 1px dashed #ccc; user-select: none; position: relative; }
-        #svg-preview svg { background-color: white; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin: 5px; display: block; }
-        #canvas-container { width: 100%; height: 620px; background-color: #e0e0e0; border-radius: 4px; overflow: hidden; position: relative; }
-        #canvas-container canvas { display: block; outline: none; }
-        
-        .canvas-overlay { position: absolute; top: 10px; left: 10px; pointer-events: none; color: #333; background: rgba(255,255,255,0.8); padding: 5px 10px; border-radius: 4px; font-size: 11px; font-weight: bold; line-height: 1.4; z-index: 10; }
-
-        .delete-group { cursor: pointer; }
-        .delete-group .delete-icon { fill: #dc3545; }
-        .delete-group:hover .delete-icon { fill: #a71d2a; }
-
-        .window-rect, .resize-handle, .move-handle, .delete-btn { touch-action: none; }
-
-        @media print {
-            .print-hidden { display: none !important; }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Note Ruler Studio | 紙ノート罫線デザイナー</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- jsPDF for Vector PDF Generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#F3F2EE',
+              surface: '#FFFFFF',
+              border: '#E4E2DC',
+              ink: '#1E1E1C',
+              muted: '#6E6D68',
+              accent: '#2563EB',
+              paper: '#FCFBF9',
+            }
+          }
         }
-    </style>
+      }
+    }
+  </script>
+  <style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .paper-sheet {
+      box-shadow: 0 12px 28px -6px rgba(28, 25, 23, 0.16), 0 4px 12px -2px rgba(28, 25, 23, 0.08);
+    }
+    .mat-bg {
+      background-color: #EAE8E1;
+      background-image: 
+        linear-gradient(to right, rgba(0,0,0,0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0,0,0,0.03) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #E4E2DC;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 20px;
+      width: 20px;
+      border-radius: 50%;
+      background: #1E1E1C;
+      margin-top: -7px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+    /* 消しゴムモード時のホバーハイライト */
+    .eraser-hit-target {
+      cursor: pointer;
+    }
+    .eraser-hit-target:hover + .visual-primitive {
+      opacity: 0.35 !important;
+    }
+  </style>
 </head>
-<body>
+<body class="bg-studio-bg text-studio-ink h-[100dvh] flex flex-col overflow-hidden select-none">
 
-<div class="papercraft-app">
-    <div class="app-layout">
-        <div class="controls">
-            <div class="control-group">
-                <label>奥行き (mm)</label>
-                <input type="number" step="1" id="pc-width" value="50" onchange="updateAll()">
-            </div>
-            <div class="control-group">
-                <label>幅 (mm)</label>
-                <input type="number" step="1" id="pc-depth" value="60" onchange="updateAll()">
-            </div>
-            <div class="control-group">
-                <label>壁高 (mm)</label>
-                <input type="number" step="1" id="pc-wallHeight" value="40" onchange="updateAll()">
-            </div>
-            <div class="control-group">
-                <label>屋根高 (mm)</label>
-                <input type="number" step="1" id="pc-roofHeight" value="30" onchange="updateAll()">
-            </div>
-            <div class="control-group">
-                <label>屋根ズレ (mm)</label>
-                <input type="number" step="1" id="pc-roofOffset" value="0" onchange="updateAll()">
-            </div>
-
-            <div class="control-group">
-                <label>表示倍率</label>
-                <select id="zoom-level" onchange="updateAll()">
-                    <option value="fit" selected>全体</option>
-                    <option value="0.5">50%</option>
-                    <option value="0.75">75%</option>
-                    <option value="1">100%</option>
-                    <option value="1.25">125%</option>
-                    <option value="1.5">150%</option>
-                    <option value="2">200%</option>
-                    <option value="2.5">250%</option>
-                    <option value="3">300%</option>
-                </select>
-            </div>
-
-            <div class="control-group">
-                <label>窓形状</label>
-                <select id="win-shape">
-                    <option value="rect">長方形</option>
-                    <option value="diamond">ひし形</option>
-                    <option value="grid2x2">2x2小窓</option>
-                    <option value="round-top">上部丸</option>
-                    <option value="circle">円・楕円</option>
-                </select>
-            </div>
-
-            <div class="control-group">
-                <label>ドア形状</label>
-                <select id="door-shape">
-                    <option value="rect">長方形</option>
-                    <option value="round-top">上部丸</option>
-                </select>
-            </div>
-
-            <div class="control-group">
-                <label>ドア蝶番</label>
-                <select id="door-dir">
-                    <option value="right">右</option>
-                    <option value="left">左</option>
-                    <option value="bottom">下</option>
-                </select>
-            </div>
-            
-            <div class="btn-group">
-                <button class="btn-win" onclick="addWindow()">窓を追加</button>
-                <button class="btn-door" onclick="addDoor()">ドアを追加</button>
-                <button class="btn-dup" onclick="duplicateLast()">複製 (最後)</button>
-                <button class="btn-del" onclick="removeLastWindow()">削除 (最後)</button>
-                
-                <select id="export-format">
-                    <option value="pdf">印刷 / PDF</option>
-                    <option value="svg">SVG (Illustrator)</option>
-                    <option value="dxf">DXF (CAD)</option>
-                </select>
-                <button id="btn-export" class="btn-pdf" onclick="executeExport()">出力</button>
-            </div>
-        </div>
-
-        <div class="dimension-info">
-            📐 展開図寸法 (タテ×ヨコ): <span id="flat-size">-</span> mm &nbsp;&nbsp;|&nbsp;&nbsp; 🏠 完成寸法 (奥ゆき×幅×高さ): <span id="assembled-size">-</span> mm
-        </div>
-
-        <div class="view-container">
-            <div class="view-box">
-                <h3 class="view-title">📄 展開図 (ドラッグ移動・右下拡大・クリック回転・左上×で削除)</h3>
-                <div id="svg-preview"></div>
-            </div>
-
-            <div class="view-box">
-                <h3 class="view-title">🧊 完成イメージ (3D)</h3>
-                <div id="canvas-container">
-                    <div class="canvas-overlay">🔴: サイズ変更 / 🔵: 屋根高さ・ズレ変更</div>
-                </div>
-            </div>
-        </div>
+  <!-- トップヘッダー -->
+  <header class="bg-studio-surface border-b border-studio-border px-3 py-2 flex items-center justify-between shrink-0 z-20">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-7 h-7 rounded-lg bg-studio-ink text-white flex items-center justify-center font-bold text-xs tracking-tighter shrink-0">
+        mm
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm font-bold leading-tight tracking-tight truncate">Note Ruler Studio</h1>
+        <p id="header-spec-badge" class="text-[11px] text-studio-muted font-mono truncate">B5 (182×257mm) / 1レイヤー</p>
+      </div>
     </div>
-</div>
-
-<script>
-    let scene, camera, renderer, houseGroup, controls;
-    let dragControls, handleSize, handleRoof;
-    let is3DInitialized = false;
-    let windows = []; 
-    let dragInfo = { index: -1, mode: null, offsetX: 0, offsetY: 0, startW: 0, startH: 0, startClientX: 0, startClientY: 0 };
-    let snapGuides = { x: [], y: [] }; 
     
-    let lastWinSize = { w: 15, h: 15 };
-    let lastDoorSize = { w: 16, h: 24 };
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" onclick="resetAllDefaults()" title="初期状態にリセット" class="bg-stone-100 hover:bg-stone-200 active:scale-95 transition text-studio-ink text-xs font-semibold px-2.5 py-2 rounded-xl">
+        リセット
+      </button>
+      <button type="button" onclick="openExportModal()" class="bg-studio-ink hover:bg-stone-800 active:scale-95 transition text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <span>PDF / SVG / PNG</span>
+      </button>
+    </div>
+  </header>
 
-    function checkPlacement(win) {
-        const w = Math.max(1, parseFloat(document.getElementById('pc-width').value) || 1);
-        const d = Math.max(1, parseFloat(document.getElementById('pc-depth').value) || 1);
-        const h = Math.max(1, parseFloat(document.getElementById('pc-wallHeight').value) || 1);
-        const rh = Math.max(1, parseFloat(document.getElementById('pc-roofHeight').value) || 1);
-        const rz = parseFloat(document.getElementById('pc-roofOffset').value) || 0;
-        const g = 5;
+  <!-- メインコンテンツ：左1/3 操作パネル・右2/3 イメージプレビューの左右分割レイアウト -->
+  <div class="flex-1 min-h-0 flex flex-row overflow-hidden">
+
+    <!-- 左側（約1/3）：コンパクト操作パネル（全機能維持） -->
+    <section class="w-[37%] sm:w-[34%] lg:w-[32%] max-w-[360px] min-w-[145px] bg-studio-surface border-r border-studio-border flex flex-col shrink-0 z-20 shadow-[2px_0_12px_rgba(0,0,0,0.03)]">
+      
+      <!-- カテゴリタブバー -->
+      <nav class="flex border-b border-studio-border px-1 pt-1 gap-0.5 shrink-0 bg-stone-50/70">
+        <button type="button" onclick="switchTab('layers')" data-tab="layers" class="tab-btn active-tab flex-1 py-1.5 px-1 text-[11px] font-bold rounded-t-lg border-b-2 border-studio-ink text-studio-ink truncate transition">
+          罫線設定
+        </button>
+        <button type="button" onclick="switchTab('position')" data-tab="position" class="tab-btn flex-1 py-1.5 px-1 text-[11px] font-semibold rounded-t-lg border-b-2 border-transparent text-studio-muted hover:text-studio-ink truncate transition">
+          余白/移動/削除
+        </button>
+        <button type="button" onclick="switchTab('margins')" data-tab="margins" class="tab-btn flex-1 py-1.5 px-1 text-[11px] font-semibold rounded-t-lg border-b-2 border-transparent text-studio-muted hover:text-studio-ink truncate transition">
+          用紙/枠線
+        </button>
+      </nav>
+
+      <!-- 共通レイヤー1〜3 切替バー -->
+      <div class="px-2 pt-2 pb-1 shrink-0 bg-studio-surface">
+        <div class="grid grid-cols-3 gap-1 bg-stone-100 p-0.5 rounded-lg border border-studio-border">
+          <div id="layer-tab-0" onclick="selectLayer(0)" class="cursor-pointer rounded-md p-1 flex flex-col xl:flex-row items-center justify-between gap-0.5 transition bg-white shadow-2xs border border-studio-ink">
+            <div class="flex items-center gap-1 min-w-0">
+              <span id="layer-dot-0" class="w-2 h-2 rounded-full shrink-0 bg-[#4B5563]"></span>
+              <span class="text-[10px] font-bold truncate">L1</span>
+            </div>
+            <button type="button" onclick="event.stopPropagation(); toggleLayerEnabled(0)" id="layer-eye-0" class="px-1 py-0.2 rounded text-[9px] font-bold bg-studio-ink text-white">ON</button>
+          </div>
+
+          <div id="layer-tab-1" onclick="selectLayer(1)" class="cursor-pointer rounded-md p-1 flex flex-col xl:flex-row items-center justify-between gap-0.5 transition text-studio-muted hover:bg-white/60">
+            <div class="flex items-center gap-1 min-w-0">
+              <span id="layer-dot-1" class="w-2 h-2 rounded-full shrink-0 bg-[#2563EB]"></span>
+              <span class="text-[10px] font-bold truncate">L2</span>
+            </div>
+            <button type="button" onclick="event.stopPropagation(); toggleLayerEnabled(1)" id="layer-eye-1" class="px-1 py-0.2 rounded text-[9px] font-bold bg-stone-200 text-stone-500">OFF</button>
+          </div>
+
+          <div id="layer-tab-2" onclick="selectLayer(2)" class="cursor-pointer rounded-md p-1 flex flex-col xl:flex-row items-center justify-between gap-0.5 transition text-studio-muted hover:bg-white/60">
+            <div class="flex items-center gap-1 min-w-0">
+              <span id="layer-dot-2" class="w-2 h-2 rounded-full shrink-0 bg-[#DC2626]"></span>
+              <span class="text-[10px] font-bold truncate">L3</span>
+            </div>
+            <button type="button" onclick="event.stopPropagation(); toggleLayerEnabled(2)" id="layer-eye-2" class="px-1 py-0.2 rounded text-[9px] font-bold bg-stone-200 text-stone-500">OFF</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- タブコンテンツエリア（縦スクロール・コンパクト設計） -->
+      <div id="controls-scroll-area" class="p-2 overflow-y-auto space-y-2.5 flex-1">
         
-        const dF = d/2 - rz;
-        const dB = d/2 + rz;
-        const rLenF = Math.sqrt(dF*dF + rh*rh);
-        const rLenB = Math.sqrt(dB*dB + rh*rh);
-        const max_rl = Math.max(rLenF, rLenB);
+        <!-- TAB 1: 罫線タイプ（横罫・縦罫・方眼・ドット）・太さ・間隔・色 -->
+        <div id="tab-layers" class="tab-content space-y-2.5">
+          
+          <!-- 7種類の罫線タイプ選択（横罫・縦罫・方眼・ドット） -->
+          <div>
+            <label class="block text-[10px] font-bold text-studio-muted mb-1">罫線の種類</label>
+            <div class="grid grid-cols-2 gap-1">
+              <button type="button" onclick="setLayerProp('ruleType', 'ruled-solid')" data-ruletype="ruled-solid" class="ruletype-btn py-1.5 px-1 rounded-lg border text-[10px] font-bold transition leading-tight text-center">
+                横罫 (実線)
+              </button>
+              <button type="button" onclick="setLayerProp('ruleType', 'ruled-dotted')" data-ruletype="ruled-dotted" class="ruletype-btn py-1.5 px-1 rounded-lg border text-[10px] font-bold transition leading-tight text-center">
+                横罫 (点線)
+              </button>
+              <button type="button" onclick="setLayerProp('ruleType', 'vert-solid')" data-ruletype="vert-solid" class="ruletype-btn py-1.5 px-1 rounded-lg border text-[10px] font-bold transition leading-tight text-center">
+                縦罫 (実線)
+              </button>
+              <button type="button" onclick="setLayerProp('ruleType', 'vert-dotted')" data-ruletype="vert-dotted" class="ruletype-btn py-1.5 px-1 rounded-lg border text-[10px] font-bold transition leading-tight text-center">
+                縦罫 (点線)
+              </button>
+              <button type="button" onclick="setLayerProp('ruleType', 'grid-solid')" data-ruletype="grid-solid" class="ruletype-btn py-1.5 px-1 rounded-lg border text-[10px] font-bold transition leading-tight text-center">
+                方眼 (実線)
+              </button>
+              <button type="button" onclick="setLayerProp('ruleType', 'grid-dotted')" data-ruletype="grid-dotted" class="ruletype-btn py-1.5 px-1 rounded-lg border text-[10px] font-bold transition leading-tight text-center">
+                方眼 (点線)
+              </button>
+              <button type="button" onclick="setLayerProp('ruleType', 'dot')" data-ruletype="dot" class="ruletype-btn col-span-2 py-1.5 px-1 rounded-lg border text-[10px] font-bold transition leading-tight text-center">
+                ドット方眼
+              </button>
+            </div>
+          </div>
 
-        const rl_1 = rLenB;
-        const rl_3 = rLenF;
-        let cutDY_1 = g * (rh / Math.max(0.1, dB)) + 2; 
-        let cutDY_3 = g * (rh / Math.max(0.1, dF)) + 2; 
+          <!-- 間隔 (mm) -->
+          <div class="bg-stone-50 p-2 rounded-lg border border-studio-border">
+            <div class="flex justify-between items-center mb-1 gap-1">
+              <span id="label-spacing" class="text-[11px] font-bold truncate">間隔</span>
+              <div class="flex items-center gap-0.5 shrink-0">
+                <input type="number" id="input-layer-spacing" step="0.5" min="1.0" max="50.0" onchange="updateLayerNumber('spacing', this.value, 1.0, 50.0)" class="w-12 h-6 text-right font-mono text-[11px] font-bold bg-white border border-studio-border rounded px-1">
+                <span class="text-[10px] font-mono text-studio-muted">mm</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="stepLayerProp('spacing', -0.5, 1.0, 50.0)" class="w-6 h-6 rounded bg-white border border-studio-border font-bold text-xs shrink-0">−</button>
+              <input type="range" id="range-layer-spacing" min="1.0" max="30.0" step="0.5" oninput="updateLayerNumber('spacing', this.value, 1.0, 50.0)" class="flex-1 min-w-0">
+              <button type="button" onclick="stepLayerProp('spacing', 0.5, 1.0, 50.0)" class="w-6 h-6 rounded bg-white border border-studio-border font-bold text-xs shrink-0">＋</button>
+            </div>
+          </div>
 
-        const xLeft = g;
-        const xW1 = xLeft + w;
-        const xW2 = xW1 + d;
-        const xW3 = xW2 + w;
-        const xW4 = xW3 + d;
-        const yRoofTop1 = max_rl - rl_1 + g;
-        const yRoofTop3 = max_rl - rl_3 + g;
-        const yWallTop = g + max_rl;
-        const yBottom = yWallTop + h;
+          <!-- 線系パラメータ：線の太さ (mm) -->
+          <div id="panel-line-params" class="bg-stone-50 p-2 rounded-lg border border-studio-border">
+            <div class="flex justify-between items-center mb-1 gap-1">
+              <span class="text-[11px] font-bold truncate">太さ</span>
+              <div class="flex items-center gap-0.5 shrink-0">
+                <input type="number" id="input-layer-thickness" step="0.05" min="0.05" max="2.0" onchange="updateLayerNumber('thickness', this.value, 0.05, 2.0)" class="w-12 h-6 text-right font-mono text-[11px] font-bold bg-white border border-studio-border rounded px-1">
+                <span class="text-[10px] font-mono text-studio-muted">mm</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="stepLayerProp('thickness', -0.05, 0.05, 2.0)" class="w-6 h-6 rounded bg-white border border-studio-border text-xs font-bold shrink-0">−</button>
+              <input type="range" id="range-layer-thickness" min="0.05" max="1.5" step="0.05" oninput="updateLayerNumber('thickness', this.value, 0.05, 2.0)" class="flex-1 min-w-0">
+              <button type="button" onclick="stepLayerProp('thickness', 0.05, 0.05, 2.0)" class="w-6 h-6 rounded bg-white border border-studio-border text-xs font-bold shrink-0">＋</button>
+            </div>
+          </div>
 
-        function checkPoint(px, py) {
-            let eps = 0.01;
-            
-            let inFace1 = (px >= xLeft - eps && px <= xW1 + eps && py >= yRoofTop1 - eps && py <= yBottom + eps);
-            let inFace2 = (px >= xW1 - eps && px <= xW2 + eps && py <= yBottom + eps && 
-                           py >= yWallTop - (px - xW1)*(rh/Math.max(0.1, dB)) - eps && 
-                           py >= yWallTop - (xW2 - px)*(rh/Math.max(0.1, dF)) - eps);
-            let inFace3 = (px >= xW2 - eps && px <= xW3 + eps && py >= yRoofTop3 - eps && py <= yBottom + eps);
-            let inFace4 = (px >= xW3 - eps && px <= xW4 + eps && py <= yBottom + eps && 
-                           py >= yWallTop - (px - xW3)*(rh/Math.max(0.1, dF)) - eps && 
-                           py >= yWallTop - (xW4 - px)*(rh/Math.max(0.1, dB)) - eps);
+          <!-- ドット専用パラメータ：ドットの直径 (mm) -->
+          <div id="panel-dot-params" class="hidden bg-stone-50 p-2 rounded-lg border border-studio-border">
+            <div class="flex justify-between items-center mb-1 gap-1">
+              <span class="text-[11px] font-bold truncate">ドット径</span>
+              <div class="flex items-center gap-0.5 shrink-0">
+                <input type="number" id="input-layer-dotDiameter" step="0.05" min="0.1" max="3.0" onchange="updateLayerNumber('dotDiameter', this.value, 0.1, 3.0)" class="w-12 h-6 text-right font-mono text-[11px] font-bold bg-white border border-studio-border rounded px-1">
+                <span class="text-[10px] font-mono text-studio-muted">mm</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="stepLayerProp('dotDiameter', -0.05, 0.1, 3.0)" class="w-6 h-6 rounded bg-white border border-studio-border text-xs font-bold shrink-0">−</button>
+              <input type="range" id="range-layer-dotDiameter" min="0.1" max="2.5" step="0.05" oninput="updateLayerNumber('dotDiameter', this.value, 0.1, 3.0)" class="flex-1 min-w-0">
+              <button type="button" onclick="stepLayerProp('dotDiameter', 0.05, 0.1, 3.0)" class="w-6 h-6 rounded bg-white border border-studio-border text-xs font-bold shrink-0">＋</button>
+            </div>
+          </div>
 
-            let inTabF1Top = (px >= xLeft - eps && px <= xW1 + eps && py >= yRoofTop1 - g - eps && py <= yRoofTop1 + eps);
-            let inTabF1LeftR = (px >= xLeft - g - eps && px <= xLeft + eps && py >= yRoofTop1 + g - eps && py <= yWallTop - cutDY_1 + eps);
-            let inTabF1RightR = (px >= xW1 - eps && px <= xW1 + g + eps && py >= yRoofTop1 + g - eps && py <= yWallTop - cutDY_1 + eps);
-            let inTabF3LeftR = (px >= xW2 - g - eps && px <= xW2 + eps && py >= yRoofTop3 + g - eps && py <= yWallTop - cutDY_3 + eps);
-            let inTabF3RightR = (px >= xW3 - eps && px <= xW3 + g + eps && py >= yRoofTop3 + g - eps && py <= yWallTop - cutDY_3 + eps);
-            let inTabF4RightW = (px >= xW4 - eps && px <= xW4 + g + eps && py >= yWallTop + g - eps && py <= yBottom - g + eps);
+          <!-- 色の指定 & 不透明度 -->
+          <div class="bg-stone-50 p-2 rounded-lg border border-studio-border space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold">色の指定</span>
+              <input type="text" id="input-layer-hex" maxlength="7" onchange="updateLayerHex(this.value)" class="w-16 font-mono text-[10px] font-bold bg-white border border-studio-border px-1 py-0.5 rounded uppercase text-center">
+            </div>
+            <div class="flex items-center flex-wrap gap-1.5">
+              <button type="button" onclick="setLayerProp('color', '#1A1A1A')" title="墨黒" class="w-5 h-5 rounded-full bg-[#1A1A1A] border border-white ring-1 ring-stone-300"></button>
+              <button type="button" onclick="setLayerProp('color', '#6B7280')" title="グレー" class="w-5 h-5 rounded-full bg-[#6B7280] border border-white ring-1 ring-stone-300"></button>
+              <button type="button" onclick="setLayerProp('color', '#9CA3AF')" title="ライトグレー" class="w-5 h-5 rounded-full bg-[#9CA3AF] border border-white ring-1 ring-stone-300"></button>
+              <button type="button" onclick="setLayerProp('color', '#2563EB')" title="ブルー" class="w-5 h-5 rounded-full bg-[#2563EB] border border-white ring-1 ring-stone-300"></button>
+              <button type="button" onclick="setLayerProp('color', '#DC2626')" title="レッド" class="w-5 h-5 rounded-full bg-[#DC2626] border border-white ring-1 ring-stone-300"></button>
+              <button type="button" onclick="setLayerProp('color', '#15803D')" title="グリーン" class="w-5 h-5 rounded-full bg-[#15803D] border border-white ring-1 ring-stone-300"></button>
+              <label class="relative w-5 h-5 rounded-full overflow-hidden border border-white ring-1 ring-studio-ink cursor-pointer flex items-center justify-center bg-gradient-to-tr from-pink-500 via-amber-400 to-cyan-500" title="カラーピッカー">
+                <input type="color" id="input-layer-color" oninput="setLayerProp('color', this.value)" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">
+              </label>
+            </div>
+            <div class="flex items-center gap-1 pt-0.5">
+              <span class="text-[10px] font-medium text-studio-muted shrink-0">濃度</span>
+              <input type="range" id="range-layer-opacity" min="0.1" max="1.0" step="0.05" oninput="updateLayerNumber('opacity', this.value, 0.1, 1.0)" class="flex-1 min-w-0">
+              <span id="val-layer-opacity" class="font-mono text-[10px] font-bold w-8 text-right shrink-0">75%</span>
+            </div>
+          </div>
 
-            if (inTabF1Top || inTabF1LeftR || inTabF1RightR || inTabF3LeftR || inTabF3RightR || inTabF4RightW) {
-                return 'TAB';
+        </div>
+
+        <!-- TAB 2: 上下左右余白 & レイヤー上下左右移動 & 罫線1本ずつの削除・復活 -->
+        <div id="tab-position" class="tab-content hidden space-y-2.5">
+          
+          <!-- 上下左右の余白設定 (mm) -->
+          <div>
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <label class="block text-[11px] font-bold truncate">上下左右の余白 (mm)</label>
+              <button type="button" onclick="centerRuleArea()" class="px-1.5 py-0.5 rounded bg-white border border-studio-border text-[10px] font-bold text-studio-ink hover:bg-stone-100 shrink-0">
+                中央配置
+              </button>
+            </div>
+            <div class="space-y-1.5">
+              <!-- 上余白 -->
+              <div class="bg-stone-50 p-2 rounded-lg border border-studio-border">
+                <div class="flex justify-between text-[10px] mb-0.5">
+                  <span class="font-bold">上 (Top)</span>
+                  <span id="val-margin-top" class="font-mono font-bold text-blue-600">15.0 mm</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="stepMargin('top', -0.5)" class="w-6 h-6 rounded bg-white border border-studio-border text-xs font-bold shrink-0">−</button>
+                  <input type="range" id="range-margin-top" min="0" max="60" step="0.5" oninput="updateMargin('top', this.value)" class="flex-1 min-w-0">
+                  <button type="button" onclick="stepMargin('top', 0.5)" class="w-6 h-6 rounded bg-white border border-studio-border text-xs font-bold shrink-0">＋</button>
+                </div>
+              </div>
+
+              <!-- 下余白 -->
+              <div class="bg-stone-50 p-2 rounded-lg border border-studio-border">
+                <div class="flex justify-between text-[10px] mb-0.5">
+                  <span class="font-bold">下 (Bottom)</span>
+                  <span id="val-margin-bottom" class="font-mono font-bold text-blue-600">15.0 mm</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="stepMargin('bottom', -0.5)" class="w-6 h-6 rounded bg-white border border-studio-border text-xs font-bold shrink-0">−</button>
+                  <input type="range" id="range-margin-bottom" min="0" max="60" step="0.5" oninput="updateMargin('bottom', this.value)" class="flex-1 min-w-0">
+                  <button type="button" onclick="stepMargin('bottom', 0.5)" class="w-6 h-6 rounded bg-white border border-studio-border text-xs font-bold shrink-0">＋</button>
+                </div>
+              </div>
+
+              <!-- 左余白 -->
+              <div class="bg-stone-50 p-2 rounded-lg border border-studio-border">
+                <div class="flex justify-between text-[10px] mb-0.5">
+                  <span class="font-bold">左 (Left)</span>
+                  <span id="val-margin-left" class="font-mono font-bold text-blue-600">12.0 mm</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="stepMargin('left', -0.5)" class="w-6 h-6 rounded bg-white border border-studio-border text-xs font-bold shrink-0">−</button>
+                  <input type="range" id="range-margin-left" min="0" max="60" step="0.5" oninput="updateMargin('left', this.value)" class="flex-1 min-w-0">
+                  <button type="button" onclick="stepMargin('left', 0.5)" class="w-6 h-6 rounded bg-white border border-studio-border text-xs font-bold shrink-0">＋</button>
+                </div>
+              </div>
+
+              <!-- 右余白 -->
+              <div class="bg-stone-50 p-2 rounded-lg border border-studio-border">
+                <div class="flex justify-between text-[10px] mb-0.5">
+                  <span class="font-bold">右 (Right)</span>
+                  <span id="val-margin-right" class="font-mono font-bold text-blue-600">12.0 mm</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="stepMargin('right', -0.5)" class="w-6 h-6 rounded bg-white border border-studio-border text-xs font-bold shrink-0">−</button>
+                  <input type="range" id="range-margin-right" min="0" max="60" step="0.5" oninput="updateMargin('right', this.value)" class="flex-1 min-w-0">
+                  <button type="button" onclick="stepMargin('right', 0.5)" class="w-6 h-6 rounded bg-white border border-studio-border text-xs font-bold shrink-0">＋</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 上下左右オフセット移動コントロール -->
+          <div class="bg-stone-50 p-2 rounded-lg border border-studio-border space-y-2">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[11px] font-bold truncate">位置移動 (mm)</span>
+              <button type="button" onclick="resetLayerOffset()" class="px-1.5 py-0.5 rounded bg-white border border-studio-border text-[10px] font-bold text-studio-ink hover:bg-stone-100 shrink-0">
+                リセット
+              </button>
+            </div>
+
+            <!-- コンパクト十字方向キーパッド -->
+            <div class="grid grid-cols-3 gap-1 w-24 mx-auto">
+              <div></div>
+              <button type="button" data-hold-dx="0" data-hold-dy="-0.5" class="hold-move-btn h-7 rounded bg-white border border-studio-border font-bold text-xs active:bg-studio-ink active:text-white flex items-center justify-center" aria-label="上へ移動">↑</button>
+              <div></div>
+              <button type="button" data-hold-dx="-0.5" data-hold-dy="0" class="hold-move-btn h-7 rounded bg-white border border-studio-border font-bold text-xs active:bg-studio-ink active:text-white flex items-center justify-center" aria-label="左へ移動">←</button>
+              <button type="button" onclick="resetLayerOffset()" title="0,0に戻す" class="h-7 rounded bg-stone-200/70 text-[9px] font-mono font-bold text-studio-muted flex items-center justify-center">0,0</button>
+              <button type="button" data-hold-dx="0.5" data-hold-dy="0" class="hold-move-btn h-7 rounded bg-white border border-studio-border font-bold text-xs active:bg-studio-ink active:text-white flex items-center justify-center" aria-label="右へ移動">→</button>
+              <div></div>
+              <button type="button" data-hold-dx="0" data-hold-dy="0.5" class="hold-move-btn h-7 rounded bg-white border border-studio-border font-bold text-xs active:bg-studio-ink active:text-white flex items-center justify-center" aria-label="下へ移動">↓</button>
+              <div></div>
+            </div>
+
+            <!-- X / Y 数値＆スライダー -->
+            <div class="space-y-1.5">
+              <div>
+                <div class="flex justify-between text-[10px] mb-0.5">
+                  <span class="font-bold">左右 (X)</span>
+                  <span id="val-offset-x" class="font-mono font-bold text-blue-600">+0.0 mm</span>
+                </div>
+                <input type="range" id="range-offset-x" min="-50" max="50" step="0.5" oninput="updateLayerOffset('offsetX', this.value)" class="w-full">
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] mb-0.5">
+                  <span class="font-bold">上下 (Y)</span>
+                  <span id="val-offset-y" class="font-mono font-bold text-blue-600">+0.0 mm</span>
+                </div>
+                <input type="range" id="range-offset-y" min="-50" max="50" step="0.5" oninput="updateLayerOffset('offsetY', this.value)" class="w-full">
+              </div>
+            </div>
+          </div>
+
+          <!-- 罫線1本ずつの削除・復活パネル -->
+          <div class="bg-stone-50 p-2 rounded-lg border border-studio-border space-y-1.5">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[11px] font-bold truncate">1本削除・復活</span>
+              <span id="layer-deleted-summary" class="font-mono text-[10px] font-bold bg-white border border-studio-border px-1.5 py-0.5 rounded shrink-0">削除済: 0</span>
+            </div>
+
+            <div class="space-y-1.5">
+              <button type="button" id="btn-panel-toggle-eraser" onclick="toggleEraserModeFromPanel()" class="w-full py-1.5 px-2 rounded-lg border border-studio-ink bg-white text-studio-ink text-[11px] font-bold flex items-center justify-center gap-1 transition">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <span id="label-panel-eraser" class="truncate">1本削除モードへ</span>
+              </button>
+
+              <button type="button" onclick="undoLastDelete()" class="w-full py-1.5 px-2 rounded-lg border border-studio-border bg-white hover:bg-stone-100 text-studio-ink text-[11px] font-bold flex items-center justify-center gap-1 transition">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                <span class="truncate">直前の1本を復活</span>
+              </button>
+
+              <div class="grid grid-cols-2 gap-1">
+                <button type="button" onclick="restoreCurrentLayerDeleted()" class="py-1.5 px-1 rounded-lg bg-white hover:bg-stone-100 border border-studio-border text-[10px] font-semibold text-studio-ink truncate transition">
+                  現レイヤー復活
+                </button>
+                <button type="button" onclick="restoreAllLayersDeleted()" class="py-1.5 px-1 rounded-lg bg-white hover:bg-stone-100 border border-studio-border text-[10px] font-semibold text-rose-600 truncate transition">
+                  全レイヤー復活
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- TAB 3: 用紙サイズ・上下左右余白 -->
+        <div id="tab-margins" class="tab-content hidden space-y-2.5">
+          
+          <!-- 用紙サイズ選択 -->
+          <div>
+            <label class="block text-[11px] font-bold mb-1">用紙サイズ (mm)</label>
+            <div class="grid grid-cols-3 gap-1 mb-1.5">
+              <button type="button" onclick="setPaperPreset('B5', 182, 257)" data-paper="B5" class="paper-btn py-1.5 rounded-lg border text-[11px] font-semibold transition">B5</button>
+              <button type="button" onclick="setPaperPreset('A5', 148, 210)" data-paper="A5" class="paper-btn py-1.5 rounded-lg border text-[11px] font-semibold transition">A5</button>
+              <button type="button" onclick="setPaperPreset('A4', 210, 297)" data-paper="A4" class="paper-btn py-1.5 rounded-lg border text-[11px] font-semibold transition">A4</button>
+              <button type="button" onclick="setPaperPreset('BIBLE', 95, 170)" data-paper="BIBLE" class="paper-btn py-1.5 rounded-lg border text-[11px] font-semibold transition">バイブル</button>
+              <button type="button" onclick="setPaperPreset('CUSTOM', state.paper.width, state.paper.height)" data-paper="CUSTOM" class="paper-btn col-span-2 py-1.5 rounded-lg border text-[11px] font-semibold transition">カスタム</button>
+            </div>
+
+            <div class="space-y-1.5 bg-stone-50 p-2 rounded-lg border border-studio-border">
+              <div>
+                <label class="block text-[10px] font-semibold text-studio-muted mb-0.5">幅 (mm)</label>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="stepPaperDim('width', -1)" class="w-6 h-6 rounded bg-white border border-studio-border font-bold text-xs shrink-0">−</button>
+                  <input type="number" id="input-paper-width" step="1" min="40" max="420" onchange="updatePaperDim('width', this.value)" class="w-full h-6 text-center font-mono text-xs font-bold bg-white border border-studio-border rounded">
+                  <button type="button" onclick="stepPaperDim('width', 1)" class="w-6 h-6 rounded bg-white border border-studio-border font-bold text-xs shrink-0">＋</button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-studio-muted mb-0.5">高さ (mm)</label>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="stepPaperDim('height', -1)" class="w-6 h-6 rounded bg-white border border-studio-border font-bold text-xs shrink-0">−</button>
+                  <input type="number" id="input-paper-height" step="1" min="40" max="594" onchange="updatePaperDim('height', this.value)" class="w-full h-6 text-center font-mono text-xs font-bold bg-white border border-studio-border rounded">
+                  <button type="button" onclick="stepPaperDim('height', 1)" class="w-6 h-6 rounded bg-white border border-studio-border font-bold text-xs shrink-0">＋</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 上下左右の余白設定 (mm) -->
+          <div>
+            <label class="block text-[11px] font-bold mb-1">上下左右の余白 (mm)</label>
+            <div class="space-y-1.5">
+              <!-- 上余白 -->
+              <div class="bg-stone-50 p-2 rounded-lg border border-studio-border">
+                <div class="flex justify-between text-[10px] mb-0.5">
+                  <span class="font-bold">上 (Top)</span>
+                  <span id="val-margin-top" class="font-mono font-bold text-blue-600">15.0 mm</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="stepMargin('top', -0.5)" class="w-6 h-6 rounded bg-white border border-studio-border text-xs font-bold shrink-0">−</button>
+                  <input type="range" id="range-margin-top" min="0" max="60" step="0.5" oninput="updateMargin('top', this.value)" class="flex-1 min-w-0">
+                  <button type="button" onclick="stepMargin('top', 0.5)" class="w-6 h-6 rounded bg-white border border-studio-border text-xs font-bold shrink-0">＋</button>
+                </div>
+              </div>
+
+        <!-- TAB 3: 用紙サイズ・外枠線・トンボ -->
+        <div id="tab-margins" class="tab-content hidden space-y-2.5">
+          
+          <!-- 用紙サイズ選択 -->
+          <div>
+            <label class="block text-[11px] font-bold mb-1">用紙サイズ (mm)</label>
+            <div class="grid grid-cols-3 gap-1 mb-1.5">
+              <button type="button" onclick="setPaperPreset('B5', 182, 257)" data-paper="B5" class="paper-btn py-1.5 rounded-lg border text-[11px] font-semibold transition">B5</button>
+              <button type="button" onclick="setPaperPreset('A5', 148, 210)" data-paper="A5" class="paper-btn py-1.5 rounded-lg border text-[11px] font-semibold transition">A5</button>
+              <button type="button" onclick="setPaperPreset('A4', 210, 297)" data-paper="A4" class="paper-btn py-1.5 rounded-lg border text-[11px] font-semibold transition">A4</button>
+              <button type="button" onclick="setPaperPreset('BIBLE', 95, 170)" data-paper="BIBLE" class="paper-btn py-1.5 rounded-lg border text-[11px] font-semibold transition">バイブル</button>
+              <button type="button" onclick="setPaperPreset('CUSTOM', state.paper.width, state.paper.height)" data-paper="CUSTOM" class="paper-btn col-span-2 py-1.5 rounded-lg border text-[11px] font-semibold transition">カスタム</button>
+            </div>
+
+            <div class="space-y-1.5 bg-stone-50 p-2 rounded-lg border border-studio-border">
+              <div>
+                <label class="block text-[10px] font-semibold text-studio-muted mb-0.5">幅 (mm)</label>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="stepPaperDim('width', -1)" class="w-6 h-6 rounded bg-white border border-studio-border font-bold text-xs shrink-0">−</button>
+                  <input type="number" id="input-paper-width" step="1" min="40" max="420" onchange="updatePaperDim('width', this.value)" class="w-full h-6 text-center font-mono text-xs font-bold bg-white border border-studio-border rounded">
+                  <button type="button" onclick="stepPaperDim('width', 1)" class="w-6 h-6 rounded bg-white border border-studio-border font-bold text-xs shrink-0">＋</button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-studio-muted mb-0.5">高さ (mm)</label>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="stepPaperDim('height', -1)" class="w-6 h-6 rounded bg-white border border-studio-border font-bold text-xs shrink-0">−</button>
+                  <input type="number" id="input-paper-height" step="1" min="40" max="594" onchange="updatePaperDim('height', this.value)" class="w-full h-6 text-center font-mono text-xs font-bold bg-white border border-studio-border rounded">
+                  <button type="button" onclick="stepPaperDim('height', 1)" class="w-6 h-6 rounded bg-white border border-studio-border font-bold text-xs shrink-0">＋</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 外枠線・トンボオプション -->
+          <div class="space-y-1.5 pt-0.5">
+            <label class="flex items-center justify-between bg-stone-50 p-2 rounded-lg border border-studio-border cursor-pointer">
+              <span class="text-[11px] font-bold">余白の外枠線</span>
+              <input type="checkbox" id="chk-frame-border" onchange="toggleFrameBorder(this.checked)" class="w-4 h-4 accent-studio-ink rounded">
+            </label>
+
+            <label class="flex items-center justify-between bg-stone-50 p-2 rounded-lg border border-studio-border cursor-pointer">
+              <span class="text-[11px] font-bold">断裁トンボ</span>
+              <input type="checkbox" id="chk-crop-marks" onchange="toggleCropMarks(this.checked)" class="w-4 h-4 accent-studio-ink rounded">
+            </label>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 右側（約2/3）：大きく鮮明に表示されるインタラクティブプレビューエリア -->
+    <main id="preview-viewport" class="relative flex-1 min-w-0 mat-bg overflow-hidden flex items-center justify-center touch-none">
+      
+      <!-- 左上フローティング：操作モード切替 -->
+      <div class="absolute top-2 left-2 z-10 flex items-center bg-white/95 backdrop-blur-md border border-studio-border rounded-xl p-0.5 shadow-sm gap-0.5">
+        <button type="button" id="mode-btn-pan" onclick="setInteractionMode('pan')" class="px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 transition bg-studio-ink text-white">
+          <span>表示</span>
+        </button>
+        <button type="button" id="mode-btn-move" onclick="setInteractionMode('move')" class="px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 transition text-studio-muted hover:bg-stone-100">
+          <span>移動</span>
+        </button>
+        <button type="button" id="mode-btn-eraser" onclick="setInteractionMode('eraser')" class="px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 transition text-studio-muted hover:bg-stone-100">
+          <span>1本削除/復活</span>
+          <span id="deleted-count-badge" class="hidden ml-0.5 px-1 py-0.2 bg-rose-500 text-white rounded-full text-[9px] font-mono">0</span>
+        </button>
+      </div>
+
+      <!-- 右上フローティング：見開き切替 & 余白ガイド -->
+      <div class="absolute top-2 right-2 z-10 flex items-center gap-1">
+        <button type="button" id="btn-toggle-spread" onclick="toggleSpreadMode()" class="bg-white/95 backdrop-blur-md border border-studio-border rounded-xl px-2 py-1 text-[10px] font-semibold text-studio-ink shadow-sm flex items-center gap-1">
+          <span>見開き</span>
+        </button>
+        <button type="button" id="btn-toggle-dims" onclick="toggleDimOverlay()" class="bg-white/95 backdrop-blur-md border border-studio-border rounded-xl px-2 py-1 text-[10px] font-semibold text-studio-ink shadow-sm flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+          <span>ガイド</span>
+        </button>
+      </div>
+
+      <!-- モード案内バナー -->
+      <div id="mode-helper-banner" class="hidden absolute top-10 left-1/2 -translate-x-1/2 z-10 bg-studio-ink/90 text-white text-[10px] font-medium px-2.5 py-1 rounded-full shadow-md flex items-center gap-1.5 whitespace-nowrap">
+        <span id="mode-helper-text">画面をドラッグしてレイヤー位置を移動</span>
+        <button type="button" id="btn-banner-undo" onclick="undoLastDelete()" class="hidden bg-white/20 hover:bg-white/30 px-1.5 py-0.2 rounded-full text-[9px] font-bold">1つ戻す</button>
+      </div>
+
+      <!-- SVG プレビューコンテナ -->
+      <div id="preview-stage" class="flex items-center justify-center">
+        <div id="svg-mount" class="flex items-center justify-center">
+          <!-- ここに動的にSVGが描画されます -->
+        </div>
+      </div>
+
+      <!-- 下部右フローティング：全体表示（フィット）＆ズームコントロール -->
+      <div class="absolute bottom-2 right-2 z-10 flex items-center bg-white/95 backdrop-blur-md border border-studio-border rounded-xl p-0.5 shadow-sm gap-0.5">
+        <button type="button" onclick="adjustZoom(-0.2)" class="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-stone-100 text-studio-ink font-bold text-xs" aria-label="縮小">−</button>
+        <button type="button" onclick="fitPageToViewport()" id="zoom-label" title="全体表示に戻す" class="px-1 text-[10px] font-mono font-bold text-studio-ink min-w-[38px] text-center">全体</button>
+        <button type="button" onclick="adjustZoom(0.2)" class="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-stone-100 text-studio-ink font-bold text-xs" aria-label="拡大">＋</button>
+      </div>
+
+      <!-- 下部左フローティング：実寸スケールバー -->
+      <div class="absolute bottom-2 left-2 z-10 bg-white/90 backdrop-blur-sm border border-studio-border rounded-lg px-1.5 py-0.5 pointer-events-none">
+        <div class="flex items-center gap-1">
+          <div id="scale-bar-line" class="h-1 border-x border-b border-studio-ink" style="width: 24px;"></div>
+          <span class="text-[9px] font-mono text-studio-muted">10mm比</span>
+        </div>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- PDF / SVG / PNG 書き出しモーダル -->
+  <div id="export-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-studio-surface border border-studio-border rounded-2xl max-w-sm w-full p-4 shadow-xl space-y-3">
+      <div class="flex items-center justify-between border-b border-studio-border pb-2">
+        <h2 class="text-sm font-bold">印刷用データ書き出し</h2>
+        <button type="button" onclick="closeExportModal()" class="w-7 h-7 rounded-lg hover:bg-stone-100 flex items-center justify-center text-studio-muted font-bold">✕</button>
+      </div>
+
+      <p id="export-summary-text" class="text-xs font-mono text-studio-muted bg-stone-50 p-2 rounded-lg border border-studio-border">
+        B5 (182×257mm) / 1レイヤー構成
+      </p>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between bg-stone-50 p-2.5 rounded-xl border border-studio-border">
+          <span class="text-xs font-bold">PDF ページ数</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="adjustExportPages(-1)" class="w-7 h-7 rounded-lg bg-white border border-studio-border font-bold text-xs">−</button>
+            <span id="export-page-count" class="font-mono text-xs font-bold w-10 text-center">1 P</span>
+            <button type="button" onclick="adjustExportPages(1)" class="w-7 h-7 rounded-lg bg-white border border-studio-border font-bold text-xs">＋</button>
+          </div>
+        </div>
+
+        <label class="flex items-center justify-between bg-stone-50 p-2.5 rounded-xl border border-studio-border cursor-pointer">
+          <span class="text-xs font-bold">偶数ページの左右余白を反転</span>
+          <input type="checkbox" id="chk-mirror-even" class="w-4 h-4 accent-studio-ink rounded">
+        </label>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 pt-1">
+        <button type="button" onclick="downloadPDF()" class="py-2.5 px-2 rounded-xl bg-studio-ink hover:bg-stone-800 text-white text-xs font-bold shadow-sm transition">
+          PDF
+        </button>
+        <button type="button" onclick="downloadSVG()" class="py-2.5 px-2 rounded-xl bg-white hover:bg-stone-100 border border-studio-ink text-studio-ink text-xs font-bold transition">
+          SVG
+        </button>
+        <button type="button" onclick="downloadPNG()" class="py-2.5 px-2 rounded-xl bg-white hover:bg-stone-100 border border-studio-ink text-studio-ink text-xs font-bold transition">
+          PNG
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast-msg" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-studio-ink text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
+    メッセージをここに表示
+  </div>
+
+  <script>
+    /**
+     * 初期状態（state）の生成
+     */
+    function createDefaultState() {
+      return {
+        paper: {
+          preset: 'B5',
+          width: 182,
+          height: 257
+        },
+        margins: {
+          top: 15.0,
+          bottom: 15.0,
+          left: 12.0,
+          right: 12.0
+        },
+        frameBorder: false,
+        showCropMarks: false,
+        selectedLayerIndex: 0,
+        layers: [
+          {
+            id: 1,
+            enabled: true,
+            ruleType: 'ruled-solid',
+            spacing: 7.0,
+            thickness: 0.25,
+            dotDiameter: 0.6,
+            color: '#4B5563',
+            opacity: 0.75,
+            offsetX: 0.0,
+            offsetY: 0.0,
+            deletedKeys: {}
+          },
+          {
+            id: 2,
+            enabled: false,
+            ruleType: 'grid-dotted',
+            spacing: 5.0,
+            thickness: 0.2,
+            dotDiameter: 0.5,
+            color: '#2563EB',
+            opacity: 0.65,
+            offsetX: 0.0,
+            offsetY: 0.0,
+            deletedKeys: {}
+          },
+          {
+            id: 3,
+            enabled: false,
+            ruleType: 'dot',
+            spacing: 5.0,
+            thickness: 0.25,
+            dotDiameter: 0.55,
+            color: '#DC2626',
+            opacity: 0.7,
+            offsetX: 0.0,
+            offsetY: 0.0,
+            deletedKeys: {}
+          }
+        ],
+        deleteHistory: [],
+        view: {
+          zoom: 1.0,
+          baseScale: 2.0,
+          panX: 0,
+          panY: 0,
+          showDims: true,
+          spreadMode: false,
+          interactionMode: 'pan'
+        },
+        export: {
+          pages: 1
+        }
+      };
+    }
+
+    let state = createDefaultState();
+
+    /**
+     * ビューポートに余裕を持ちつつページ全体が最大サイズで収まるスケール（px/mm）を算出
+     */
+    function calculateFitScale() {
+      const viewport = document.getElementById('preview-viewport');
+      if (!viewport) return 2.0;
+
+      const rect = viewport.getBoundingClientRect();
+      const padX = 24;
+      const padY = 64; // 上下フローティングUIの分だけ確保し最大限大きく表示
+
+      const availW = Math.max(100, rect.width - padX);
+      const availH = Math.max(100, rect.height - padY);
+
+      const W = state.paper.width;
+      const H = state.paper.height;
+      const bleedPad = state.showCropMarks ? 10 : 0;
+      const isSpread = state.view.spreadMode;
+      const gap = isSpread ? 4 : 0;
+
+      const totalMmW = isSpread ? W * 2 + gap + bleedPad * 2 : W + bleedPad * 2;
+      const totalMmH = H + bleedPad * 2;
+
+      return Math.min(availW / totalMmW, availH / totalMmH);
+    }
+
+    /**
+     * ページ全体表示（ズーム100%・中央配置）にリセット
+     */
+    function fitPageToViewport() {
+      state.view.zoom = 1.0;
+      state.view.panX = 0;
+      state.view.panY = 0;
+      applyViewportLayout();
+    }
+
+    /**
+     * 1ページ分のベクター描画コマンド（プレビュー・PDF・SVG・PNG共通）を構築
+     */
+    function buildPageCommands(mirrorMargins = false, isForExport = false) {
+      const W = state.paper.width;
+      const H = state.paper.height;
+      const mTop = state.margins.top;
+      const mBottom = state.margins.bottom;
+      const mLeft = mirrorMargins ? state.margins.right : state.margins.left;
+      const mRight = mirrorMargins ? state.margins.left : state.margins.right;
+
+      const areaX = mLeft;
+      const areaY = mTop;
+      const areaW = Math.max(0, W - mLeft - mRight);
+      const areaH = Math.max(0, H - mTop - mBottom);
+
+      const cmds = [];
+      const ghostCmds = [];
+
+      // 余白の外枠線
+      if (state.frameBorder && areaW > 0 && areaH > 0) {
+        const baseLayer = state.layers.find(l => l.enabled) || state.layers[0];
+        cmds.push({
+          type: 'rect',
+          x: areaX,
+          y: areaY,
+          w: areaW,
+          h: areaH,
+          color: baseLayer.color,
+          alpha: baseLayer.opacity,
+          width: baseLayer.thickness || 0.25
+        });
+      }
+
+      // 各レイヤーの罫線・方眼・ドット生成
+      if (areaW > 0 && areaH > 0) {
+        state.layers.forEach((layer, layerIdx) => {
+          if (!layer.enabled) return;
+
+          const spacing = Math.max(0.5, layer.spacing);
+          const ox = layer.offsetX || 0;
+          const oy = layer.offsetY || 0;
+          const deletedMap = layer.deletedKeys || {};
+          const isDotted =
+            layer.ruleType === 'ruled-dotted' ||
+            layer.ruleType === 'vert-dotted' ||
+            layer.ruleType === 'grid-dotted';
+          const hasHorizontal = layer.ruleType.startsWith('ruled') || layer.ruleType.startsWith('grid');
+          const hasVertical = layer.ruleType.startsWith('vert') || layer.ruleType.startsWith('grid');
+          const isDot = layer.ruleType === 'dot';
+
+          // 横線（実線・点線）
+          if (hasHorizontal) {
+            const startIdx = Math.ceil((-oy) / spacing);
+            const endIdx = Math.floor((areaH - oy) / spacing);
+            for (let i = startIdx; i <= endIdx; i++) {
+              const yPos = areaY + oy + i * spacing;
+              if (yPos < areaY - 0.001 || yPos > areaY + areaH + 0.001) continue;
+
+              const key = `H_${i}`;
+              const item = {
+                type: 'line',
+                layerIdx,
+                key,
+                x1: areaX,
+                y1: yPos,
+                x2: areaX + areaW,
+                y2: yPos,
+                color: layer.color,
+                alpha: layer.opacity,
+                width: layer.thickness,
+                dotted: isDotted
+              };
+
+              if (deletedMap[key]) {
+                if (!isForExport) ghostCmds.push(item);
+              } else {
+                cmds.push(item);
+              }
             }
+          }
 
-            if (!inFace1 && !inFace2 && !inFace3 && !inFace4) {
-                return 'OUT';
+          // 縦線（方眼の実線・点線）
+          if (hasVertical) {
+            const startIdx = Math.ceil((-ox) / spacing);
+            const endIdx = Math.floor((areaW - ox) / spacing);
+            for (let j = startIdx; j <= endIdx; j++) {
+              const xPos = areaX + ox + j * spacing;
+              if (xPos < areaX - 0.001 || xPos > areaX + areaW + 0.001) continue;
+
+              const key = `V_${j}`;
+              const item = {
+                type: 'line',
+                layerIdx,
+                key,
+                x1: xPos,
+                y1: areaY,
+                x2: xPos,
+                y2: areaY + areaH,
+                color: layer.color,
+                alpha: layer.opacity,
+                width: layer.thickness,
+                dotted: isDotted
+              };
+
+              if (deletedMap[key]) {
+                if (!isForExport) ghostCmds.push(item);
+              } else {
+                cmds.push(item);
+              }
             }
+          }
 
-            if (inFace1 && px <= xLeft + g + eps && py >= yWallTop - eps) return 'TAB';
-            if (inFace3 && py <= yRoofTop3 + g + eps) return 'TAB';
-            
-            if (inFace2 && py <= yWallTop + eps) {
-                let dB_eff = Math.max(0.1, dB);
-                let dF_eff = Math.max(0.1, dF);
-                let distL = (rh * (px - xW1) + dB_eff * (py - yWallTop)) / Math.sqrt(rh*rh + dB_eff*dB_eff);
-                let distR = (rh * (xW2 - px) + dF_eff * (py - yWallTop)) / Math.sqrt(rh*rh + dF_eff*dF_eff);
-                if (distL <= g + eps) return 'TAB';
-                if (distR <= g + eps) return 'TAB';
+          // ドット方眼
+          if (isDot) {
+            const startRow = Math.ceil((-oy) / spacing);
+            const endRow = Math.floor((areaH - oy) / spacing);
+            const startCol = Math.ceil((-ox) / spacing);
+            const endCol = Math.floor((areaW - ox) / spacing);
+            const radius = Math.max(0.05, layer.dotDiameter / 2);
+
+            for (let r = startRow; r <= endRow; r++) {
+              const cy = areaY + oy + r * spacing;
+              if (cy < areaY - 0.001 || cy > areaY + areaH + 0.001) continue;
+
+              for (let c = startCol; c <= endCol; c++) {
+                const cx = areaX + ox + c * spacing;
+                if (cx < areaX - 0.001 || cx > areaX + areaW + 0.001) continue;
+
+                const key = `D_${r}_${c}`;
+                const item = {
+                  type: 'dot',
+                  layerIdx,
+                  key,
+                  cx,
+                  cy,
+                  r: radius,
+                  color: layer.color,
+                  alpha: layer.opacity
+                };
+
+                if (deletedMap[key]) {
+                  if (!isForExport) ghostCmds.push(item);
+                } else {
+                  cmds.push(item);
+                }
+              }
             }
-            if (inFace4 && py <= yWallTop + eps) {
-                let dF_eff = Math.max(0.1, dF);
-                let dB_eff = Math.max(0.1, dB);
-                let distL = (rh * (px - xW3) + dF_eff * (py - yWallTop)) / Math.sqrt(rh*rh + dF_eff*dF_eff);
-                let distR = (rh * (xW4 - px) + dB_eff * (py - yWallTop)) / Math.sqrt(rh*rh + dB_eff*dB_eff);
-                if (distL <= g + eps) return 'TAB';
-                if (distR <= g + eps) return 'TAB';
+          }
+        });
+      }
+
+      // 断裁トンボ（四隅の日本式コーナートンボ）
+      if (state.showCropMarks) {
+        const markLen = 6;
+        const offset = 3;
+        const corners = [
+          // 左上
+          { x1: -offset - markLen, y1: 0, x2: -offset, y2: 0 },
+          { x1: 0, y1: -offset - markLen, x2: 0, y2: -offset },
+          // 右上
+          { x1: W + offset, y1: 0, x2: W + offset + markLen, y2: 0 },
+          { x1: W, y1: -offset - markLen, x2: W, y2: -offset },
+          // 左下
+          { x1: -offset - markLen, y1: H, x2: -offset, y2: H },
+          { x1: 0, y1: H + offset, x2: 0, y2: H + offset + markLen },
+          // 右下
+          { x1: W + offset, y1: H, x2: W + offset + markLen, y2: H },
+          { x1: W, y1: H + offset, x2: W, y2: H + offset + markLen }
+        ];
+        corners.forEach(c => {
+          cmds.push({
+            type: 'guide-line',
+            x1: c.x1,
+            y1: c.y1,
+            x2: c.x2,
+            y2: c.y2,
+            color: '#000000',
+            alpha: 0.85,
+            width: 0.15
+          });
+        });
+      }
+
+      return { cmds, ghostCmds, areaX, areaY, areaW, areaH, mLeft, mRight, mTop, mBottom };
+    }
+
+    /**
+     * SVG文字列を生成（プレビュー表示およびSVGファイル書き出し共通）
+     */
+    function renderSVGString(showDims = false, isForExport = false) {
+      const W = state.paper.width;
+      const H = state.paper.height;
+      const bleedPad = state.showCropMarks ? 10 : 0;
+      const isSpread = !isForExport && state.view.spreadMode;
+      const gap = isSpread ? 4 : 0;
+
+      const totalMmW = isSpread ? W * 2 + gap + bleedPad * 2 : W + bleedPad * 2;
+      const totalMmH = H + bleedPad * 2;
+
+      const pages = isSpread
+        ? [
+            { offsetX: bleedPad, mirror: true, label: '左ページ' },
+            { offsetX: bleedPad + W + gap, mirror: false, label: '右ページ' }
+          ]
+        : [{ offsetX: bleedPad, mirror: false, label: '' }];
+
+      let svgBody = '';
+
+      pages.forEach((page, pageIdx) => {
+        const { cmds, ghostCmds, areaX, areaY, areaW, areaH, mLeft, mRight, mTop, mBottom } =
+          buildPageCommands(page.mirror, isForExport);
+
+        svgBody += `<g transform="translate(${page.offsetX}, ${bleedPad})">`;
+
+        // 用紙背景（プレビュー時のみ紙の背景矩形を描画）
+        if (!isForExport) {
+          svgBody += `<rect x="0" y="0" width="${W}" height="${H}" fill="#FCFBF9" stroke="#D6D3CD" stroke-width="0.3" />`;
+        }
+
+        // 描画コマンド出力
+        cmds.forEach(cmd => {
+          if (cmd.type === 'line' || cmd.type === 'guide-line') {
+            const dashAttr = cmd.dotted
+              ? `stroke-dasharray="${(cmd.width * 1.1).toFixed(3)} ${(cmd.width * 2.8).toFixed(3)}" stroke-linecap="round"`
+              : '';
+            const isTargetLayer =
+              !isForExport &&
+              state.view.interactionMode === 'eraser' &&
+              cmd.layerIdx === state.selectedLayerIndex &&
+              cmd.key;
+
+            if (isTargetLayer) {
+              // タップ判定を広く取る透明ヒットターゲット＋実線
+              svgBody += `<line class="eraser-hit-target" data-layer="${cmd.layerIdx}" data-key="${cmd.key}" x1="${cmd.x1.toFixed(3)}" y1="${cmd.y1.toFixed(3)}" x2="${cmd.x2.toFixed(3)}" y2="${cmd.y2.toFixed(3)}" stroke="transparent" stroke-width="4" />`;
             }
+            svgBody += `<line class="visual-primitive" x1="${cmd.x1.toFixed(3)}" y1="${cmd.y1.toFixed(3)}" x2="${cmd.x2.toFixed(3)}" y2="${cmd.y2.toFixed(3)}" stroke="${cmd.color}" stroke-opacity="${cmd.alpha}" stroke-width="${cmd.width}" ${dashAttr} pointer-events="none" />`;
+          } else if (cmd.type === 'rect') {
+            svgBody += `<rect x="${cmd.x.toFixed(3)}" y="${cmd.y.toFixed(3)}" width="${cmd.w.toFixed(3)}" height="${cmd.h.toFixed(3)}" fill="none" stroke="${cmd.color}" stroke-opacity="${cmd.alpha}" stroke-width="${cmd.width}" pointer-events="none" />`;
+          } else if (cmd.type === 'dot') {
+            const isTargetLayer =
+              !isForExport &&
+              state.view.interactionMode === 'eraser' &&
+              cmd.layerIdx === state.selectedLayerIndex &&
+              cmd.key;
 
-            return 'OK';
-        }
-
-        const rot = (win.rotation || 0) % 180;
-        const bboxW = rot === 0 ? win.w : win.h;
-        const bboxH = rot === 0 ? win.h : win.w;
-        const bx = win.x + win.w / 2 - bboxW / 2;
-        const by = win.y + win.h / 2 - bboxH / 2;
-
-        let pts = [];
-        let steps = 10;
-        for (let i = 0; i <= steps; i++) {
-            for (let j = 0; j <= steps; j++) {
-                pts.push({x: bx + bboxW * (i/steps), y: by + bboxH * (j/steps)});
+            if (isTargetLayer) {
+              svgBody += `<circle class="eraser-hit-target" data-layer="${cmd.layerIdx}" data-key="${cmd.key}" cx="${cmd.cx.toFixed(3)}" cy="${cmd.cy.toFixed(3)}" r="2.2" fill="transparent" />`;
             }
-        }
-        
-        let hasOut = false;
-        let hasTab = false;
+            svgBody += `<circle class="visual-primitive" cx="${cmd.cx.toFixed(3)}" cy="${cmd.cy.toFixed(3)}" r="${cmd.r.toFixed(3)}" fill="${cmd.color}" fill-opacity="${cmd.alpha}" pointer-events="none" />`;
+          }
+        });
 
-        for (let pt of pts) {
-            let s = checkPoint(pt.x, pt.y);
-            if (s === 'OUT') hasOut = true;
-            if (s === 'TAB') hasTab = true;
+        // 1本削除モード時：選択中レイヤーの削除済み要素を赤点線ゴーストで表示（タップで復活）
+        if (!isForExport && state.view.interactionMode === 'eraser') {
+          ghostCmds.forEach(cmd => {
+            if (cmd.layerIdx !== state.selectedLayerIndex) return;
+            if (cmd.type === 'line') {
+              svgBody += `<line class="eraser-hit-target" data-layer="${cmd.layerIdx}" data-key="${cmd.key}" x1="${cmd.x1.toFixed(3)}" y1="${cmd.y1.toFixed(3)}" x2="${cmd.x2.toFixed(3)}" y2="${cmd.y2.toFixed(3)}" stroke="transparent" stroke-width="4" />`;
+              svgBody += `<line x1="${cmd.x1.toFixed(3)}" y1="${cmd.y1.toFixed(3)}" x2="${cmd.x2.toFixed(3)}" y2="${cmd.y2.toFixed(3)}" stroke="#E11D48" stroke-opacity="0.65" stroke-width="0.35" stroke-dasharray="1.5 1.5" pointer-events="none" />`;
+            } else if (cmd.type === 'dot') {
+              svgBody += `<circle class="eraser-hit-target" data-layer="${cmd.layerIdx}" data-key="${cmd.key}" cx="${cmd.cx.toFixed(3)}" cy="${cmd.cy.toFixed(3)}" r="2.2" fill="transparent" />`;
+              svgBody += `<circle cx="${cmd.cx.toFixed(3)}" cy="${cmd.cy.toFixed(3)}" r="${Math.max(0.55, cmd.r).toFixed(3)}" fill="none" stroke="#E11D48" stroke-opacity="0.75" stroke-width="0.25" stroke-dasharray="0.6 0.6" pointer-events="none" />`;
+            }
+          });
         }
 
-        if (hasOut) return 'OUT';
-        if (hasTab) return 'TAB';
-        return 'OK';
+        // 余白寸法ガイド表示（プレビュー専用）
+        if (!isForExport && showDims && areaW > 0 && areaH > 0) {
+          svgBody += `<rect x="${areaX.toFixed(2)}" y="${areaY.toFixed(2)}" width="${areaW.toFixed(2)}" height="${areaH.toFixed(2)}" fill="none" stroke="#3B82F6" stroke-width="0.25" stroke-dasharray="1.5 1.2" opacity="0.75" pointer-events="none" />`;
+
+          // 数値ラベル（小さめフォント）
+          const fontSize = Math.max(2.6, Math.min(3.8, W * 0.02));
+          if (mTop >= 4) {
+            svgBody += `<text x="${(W / 2).toFixed(1)}" y="${(mTop / 2 + fontSize * 0.35).toFixed(1)}" font-size="${fontSize}" font-family="monospace" fill="#2563EB" text-anchor="middle" opacity="0.85" pointer-events="none">${mTop.toFixed(1)}</text>`;
+          }
+          if (mBottom >= 4) {
+            svgBody += `<text x="${(W / 2).toFixed(1)}" y="${(H - mBottom / 2 + fontSize * 0.35).toFixed(1)}" font-size="${fontSize}" font-family="monospace" fill="#2563EB" text-anchor="middle" opacity="0.85" pointer-events="none">${mBottom.toFixed(1)}</text>`;
+          }
+          if (mLeft >= 4) {
+            svgBody += `<text x="${(mLeft / 2).toFixed(1)}" y="${(H / 2).toFixed(1)}" font-size="${fontSize}" font-family="monospace" fill="#2563EB" text-anchor="middle" opacity="0.85" pointer-events="none">${mLeft.toFixed(1)}</text>`;
+          }
+          if (mRight >= 4) {
+            svgBody += `<text x="${(W - mRight / 2).toFixed(1)}" y="${(H / 2).toFixed(1)}" font-size="${fontSize}" font-family="monospace" fill="#2563EB" text-anchor="middle" opacity="0.85" pointer-events="none">${mRight.toFixed(1)}</text>`;
+          }
+        }
+
+        svgBody += `</g>`;
+      });
+
+      const idAttr = isForExport ? '' : 'id="main-preview-svg" class="paper-sheet"';
+      const sizeAttrs = isForExport
+        ? `width="${totalMmW}mm" height="${totalMmH}mm"`
+        : '';
+
+      return `<svg xmlns="http://www.w3.org/2000/svg" ${idAttr} ${sizeAttrs} viewBox="0 0 ${totalMmW} ${totalMmH}">${svgBody}</svg>`;
     }
 
-    function getBBox(win) {
-        const rot = (win.rotation || 0) % 180;
-        const bboxW = rot === 0 ? win.w : win.h;
-        const bboxH = rot === 0 ? win.h : win.w;
-        const bboxX = win.x + win.w / 2 - bboxW / 2;
-        const bboxY = win.y + win.h / 2 - bboxH / 2;
-        return {
-            x: bboxX,
-            y: bboxY,
-            w: bboxW,
-            h: bboxH,
-            cx: bboxX + bboxW / 2,
-            cy: bboxY + bboxH / 2,
-            right: bboxX + bboxW,
-            bottom: bboxY + bboxH
-        };
+    /**
+     * SVGの表示サイズ（px）とパン位置を反映
+     * CSS transform: scale() を使わず SVG自体の幅・高さを実ピクセルで変更することで、
+     * ブラウザに高精細なベクター再描画を行わせ、拡大時のぼやけを完全に防ぐ
+     */
+    function applyViewportLayout() {
+      const svgEl = document.getElementById('main-preview-svg');
+      const stage = document.getElementById('preview-stage');
+      if (!svgEl || !stage) return;
+
+      const W = state.paper.width;
+      const H = state.paper.height;
+      const bleedPad = state.showCropMarks ? 10 : 0;
+      const isSpread = state.view.spreadMode;
+      const gap = isSpread ? 4 : 0;
+
+      const totalMmW = isSpread ? W * 2 + gap + bleedPad * 2 : W + bleedPad * 2;
+      const totalMmH = H + bleedPad * 2;
+
+      const basePxPerMm = calculateFitScale();
+      state.view.baseScale = basePxPerMm;
+
+      // ズーム倍率を直接 SVG の表示ピクセル寸法に掛け合わせる（scale() を使わない）
+      const actualPxPerMm = basePxPerMm * state.view.zoom;
+      svgEl.style.width = `${(totalMmW * actualPxPerMm).toFixed(2)}px`;
+      svgEl.style.height = `${(totalMmH * actualPxPerMm).toFixed(2)}px`;
+
+      // 位置移動のみ整数ピクセルで適用しサブピクセルぼやけも防止
+      stage.style.transform = `translate(${Math.round(state.view.panX)}px, ${Math.round(state.view.panY)}px)`;
+
+      const zoomLabel = document.getElementById('zoom-label');
+      zoomLabel.textContent = Math.abs(state.view.zoom - 1.0) < 0.02
+        ? '全体'
+        : `${Math.round(state.view.zoom * 100)}%`;
+
+      // 10mmスケールバーの更新
+      const barPx = Math.max(8, Math.min(140, actualPxPerMm * 10));
+      document.getElementById('scale-bar-line').style.width = `${barPx.toFixed(1)}px`;
     }
 
-    function addWindow() {
-        const winW = lastWinSize.w;
-        const winH = lastWinSize.h;
-        const shape = document.getElementById('win-shape').value;
-        const w = Math.max(1, parseFloat(document.getElementById('pc-width').value) || 1);
-        const d = Math.max(1, parseFloat(document.getElementById('pc-depth').value) || 1);
-        const h = Math.max(1, parseFloat(document.getElementById('pc-wallHeight').value) || 1);
-        const rh = Math.max(1, parseFloat(document.getElementById('pc-roofHeight').value) || 1);
-        const rz = parseFloat(document.getElementById('pc-roofOffset').value) || 0;
-        const g = 5;
-        
-        const dF = d/2 - rz;
-        const dB = d/2 + rz;
-        const rLenF = Math.sqrt(dF*dF + rh*rh);
-        const rLenB = Math.sqrt(dB*dB + rh*rh);
-        const max_rl = Math.max(rLenF, rLenB);
+    /**
+     * jsPDF を用いた実寸ミリメートル(mm)ベクターPDF書き出し
+     * 個別削除した線・ドットは描画されず、100%プレビュー通りに書き出される
+     */
+    function downloadPDF() {
+      try {
+        const { jsPDF } = window.jspdf;
+        const W = state.paper.width;
+        const H = state.paper.height;
+        const bleed = state.showCropMarks ? 10 : 0;
+        const docW = W + bleed * 2;
+        const docH = H + bleed * 2;
+        const orientation = docW > docH ? 'l' : 'p';
+        const mirrorEven = document.getElementById('chk-mirror-even').checked;
 
-        const startX = g + w + d + (w / 2) - (winW / 2);
-        const startY = g + max_rl + (h / 2) - (winH / 2);
-        const proposed = { type: 'window', shape: shape, w: winW, h: winH, x: startX, y: startY, rotation: 0 };
-        
-        if (checkPlacement(proposed) !== 'OUT') {
-            windows.push(proposed);
+        const doc = new jsPDF({
+          orientation: orientation,
+          unit: 'mm',
+          format: [docW, docH],
+          compress: true
+        });
+
+        const totalPages = state.export.pages;
+
+        for (let p = 1; p <= totalPages; p++) {
+          if (p > 1) doc.addPage([docW, docH], orientation);
+
+          const isEvenPage = p % 2 === 0;
+          const mirror = mirrorEven && isEvenPage;
+          const { cmds } = buildPageCommands(mirror, false);
+
+          cmds.forEach(cmd => {
+            if (cmd.type === 'guide-line') {
+              const blended = blendWithPaper(hexToRgb(cmd.color), cmd.alpha);
+              doc.setDrawColor(blended.r, blended.g, blended.b);
+              doc.setLineWidth(cmd.width);
+              doc.setLineDashPattern([], 0);
+              doc.line(cmd.x1 + bleed, cmd.y1 + bleed, cmd.x2 + bleed, cmd.y2 + bleed);
+            } else if (cmd.type === 'line') {
+              const blended = blendWithPaper(hexToRgb(cmd.color), cmd.alpha);
+              doc.setDrawColor(blended.r, blended.g, blended.b);
+              doc.setLineWidth(cmd.width);
+              if (cmd.dotted) {
+                doc.setLineDashPattern([cmd.width * 1.1, cmd.width * 2.8], 0);
+              } else {
+                doc.setLineDashPattern([], 0);
+              }
+              doc.line(cmd.x1 + bleed, cmd.y1 + bleed, cmd.x2 + bleed, cmd.y2 + bleed);
+            } else if (cmd.type === 'rect') {
+              const blended = blendWithPaper(hexToRgb(cmd.color), cmd.alpha);
+              doc.setDrawColor(blended.r, blended.g, blended.b);
+              doc.setLineWidth(cmd.width);
+              doc.setLineDashPattern([], 0);
+              doc.rect(cmd.x + bleed, cmd.y + bleed, cmd.w, cmd.h, 'S');
+            } else if (cmd.type === 'dot') {
+              const blended = blendWithPaper(hexToRgb(cmd.color), cmd.alpha);
+              doc.setFillColor(blended.r, blended.g, blended.b);
+              doc.circle(cmd.cx + bleed, cmd.cy + bleed, cmd.r, 'F');
+            }
+          });
         }
-        updateAll();
+
+        const activeCount = state.layers.filter(l => l.enabled).length;
+        const fileName = `Note_${state.paper.preset}_${W}x${H}mm_${activeCount}Layers.pdf`;
+        doc.save(fileName);
+        closeExportModal();
+        showToast(`実寸PDF (${fileName}) を出力しました`);
+      } catch (err) {
+        console.error(err);
+        showToast('PDF生成中にエラーが発生しました');
+      }
     }
 
-    function addDoor() {
-        const winW = lastDoorSize.w;
-        const winH = lastDoorSize.h;
-        const shape = document.getElementById('door-shape').value;
-        const dir = document.getElementById('door-dir').value;
-        const w = Math.max(1, parseFloat(document.getElementById('pc-width').value) || 1);
-        const d = Math.max(1, parseFloat(document.getElementById('pc-depth').value) || 1);
-        const h = Math.max(1, parseFloat(document.getElementById('pc-wallHeight').value) || 1);
-        const rh = Math.max(1, parseFloat(document.getElementById('pc-roofHeight').value) || 1);
-        const rz = parseFloat(document.getElementById('pc-roofOffset').value) || 0;
-        const g = 5;
-        
-        const dF = d/2 - rz;
-        const dB = d/2 + rz;
-        const rLenF = Math.sqrt(dF*dF + rh*rh);
-        const rLenB = Math.sqrt(dB*dB + rh*rh);
-        const max_rl = Math.max(rLenF, rLenB);
-
-        const startX = g + w + d + (w / 2) - (winW / 2);
-        const startY = g + max_rl + h - winH;
-        const proposed = { type: 'door', shape: shape, dir: dir, w: winW, h: winH, x: startX, y: startY, rotation: 0 };
-        
-        if (checkPlacement(proposed) !== 'OUT') {
-            windows.push(proposed);
-        }
-        updateAll();
-    }
-    
-    function duplicateLast() {
-        if (windows.length === 0) return;
-        const last = windows[windows.length - 1];
-        let startX = last.x + 5;
-        let startY = last.y + 5;
-        const proposed = { type: last.type, shape: last.shape, dir: last.dir, w: last.w, h: last.h, x: startX, y: startY, rotation: last.rotation || 0 };
-        
-        if (checkPlacement(proposed) !== 'OUT') {
-            windows.push(proposed);
-        }
-        updateAll();
+    /**
+     * SVGファイルの書き出し（個別削除状態も正確に反映）
+     */
+    function downloadSVG() {
+      const svgContent = renderSVGString(false, true);
+      const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Note_${state.paper.preset}_${state.paper.width}x${state.paper.height}mm.svg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      closeExportModal();
+      showToast('ベクターSVGファイルを書き出しました');
     }
 
-    function removeLastWindow() {
-        if (windows.length > 0) {
-            windows.pop();
-            updateAll();
-        }
-    }
+    /**
+     * 高解像度PNGファイルの書き出し（300dpi相当で白背景・実寸比率出力）
+     */
+    function downloadPNG() {
+      try {
+        const W = state.paper.width;
+        const H = state.paper.height;
+        const bleed = state.showCropMarks ? 10 : 0;
+        const totalMmW = W + bleed * 2;
+        const totalMmH = H + bleed * 2;
 
-    function deleteWindowAtIndex(idx) {
-        if (idx >= 0 && idx < windows.length) {
-            windows.splice(idx, 1);
-            updateAll();
-        }
-    }
+        // 300dpi相当の解像度（1mmあたり約11.811px）で鮮明にレンダリング
+        const pxPerMm = 300 / 25.4;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(totalMmW * pxPerMm);
+        canvas.height = Math.round(totalMmH * pxPerMm);
 
-    function startDrag(e) {
-        let isControl = false;
-        let targetEl = null;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.scale(pxPerMm, pxPerMm);
 
-        if (e.target && e.target.classList) {
-            if (e.target.classList.contains('delete-btn')) { isControl = true; targetEl = e.target; }
-            else if (e.target.classList.contains('resize-handle')) { isControl = true; targetEl = e.target; }
-            else if (e.target.classList.contains('window-rect')) { isControl = true; targetEl = e.target; }
-            else if (e.target.closest && e.target.closest('.move-handle')) { isControl = true; targetEl = e.target.closest('.move-handle'); }
-        }
+        const { cmds } = buildPageCommands(false, true);
 
-        if (!isControl) return;
+        cmds.forEach(cmd => {
+          ctx.save();
+          if (cmd.type === 'guide-line' || cmd.type === 'line') {
+            ctx.strokeStyle = cmd.color;
+            ctx.globalAlpha = cmd.alpha;
+            ctx.lineWidth = cmd.width;
+            if (cmd.dotted) {
+              ctx.setLineDash([cmd.width * 1.1, cmd.width * 2.8]);
+              ctx.lineCap = 'round';
+            } else {
+              ctx.setLineDash([]);
+            }
+            ctx.beginPath();
+            ctx.moveTo(cmd.x1 + bleed, cmd.y1 + bleed);
+            ctx.lineTo(cmd.x2 + bleed, cmd.y2 + bleed);
+            ctx.stroke();
+          } else if (cmd.type === 'rect') {
+            ctx.strokeStyle = cmd.color;
+            ctx.globalAlpha = cmd.alpha;
+            ctx.lineWidth = cmd.width;
+            ctx.setLineDash([]);
+            ctx.strokeRect(cmd.x + bleed, cmd.y + bleed, cmd.w, cmd.h);
+          } else if (cmd.type === 'dot') {
+            ctx.fillStyle = cmd.color;
+            ctx.globalAlpha = cmd.alpha;
+            ctx.beginPath();
+            ctx.arc(cmd.cx + bleed, cmd.cy + bleed, cmd.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        });
 
-        if (e.cancelable) {
-            e.preventDefault();
-        }
-
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-
-        if (targetEl.classList.contains('delete-btn')) {
-            e.stopPropagation();
-            const idx = parseInt(targetEl.getAttribute('data-index'));
-            deleteWindowAtIndex(idx);
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            showToast('PNG生成に失敗しました');
             return;
-        }
-
-        if (targetEl.classList.contains('resize-handle')) {
-            e.stopPropagation();
-            dragInfo.index = parseInt(targetEl.getAttribute('data-index'));
-            dragInfo.mode = 'resize';
-            const svg = document.getElementById('papercraft-svg');
-            const CTM = svg.querySelector('g').getScreenCTM();
-            let win = windows[dragInfo.index];
-            
-            dragInfo.offsetX = (clientX - CTM.e) / CTM.a; 
-            dragInfo.offsetY = (clientY - CTM.f) / CTM.d; 
-            dragInfo.startW = win.w;
-            dragInfo.startH = win.h;
-            dragInfo.startClientX = clientX;
-            dragInfo.startClientY = clientY;
-        }
-        else if (targetEl.classList.contains('window-rect') || targetEl.classList.contains('move-handle')) {
-            dragInfo.index = parseInt(targetEl.getAttribute('data-index'));
-            dragInfo.mode = 'move';
-            const svg = document.getElementById('papercraft-svg');
-            const CTM = svg.querySelector('g').getScreenCTM();
-            let win = windows[dragInfo.index];
-            
-            dragInfo.offsetX = (clientX - CTM.e) / CTM.a - win.x;
-            dragInfo.offsetY = (clientY - CTM.f) / CTM.d - win.y;
-            dragInfo.startClientX = clientX;
-            dragInfo.startClientY = clientY;
-        }
-    }
-    
-    function moveDrag(e) {
-        if (dragInfo.index >= 0) {
-            if (e.cancelable) e.preventDefault();
-            const svg = document.getElementById('papercraft-svg');
-            const CTM = svg.querySelector('g').getScreenCTM();
-            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-            
-            let currentMouseX = (clientX - CTM.e) / CTM.a;
-            let currentMouseY = (clientY - CTM.f) / CTM.d;
-            let win = windows[dragInfo.index];
-            
-            if (dragInfo.mode === 'move') {
-                let newX = currentMouseX - dragInfo.offsetX;
-                let newY = currentMouseY - dragInfo.offsetY;
-                
-                snapGuides = { x: [], y: [] };
-                const snapThreshold = 1;
-                
-                let curBox = getBBox({ ...win, x: newX, y: newY });
-
-                windows.forEach((otherWin, idx) => {
-                    if (idx === dragInfo.index) return;
-                    let oBox = getBBox(otherWin);
-
-                    const xAligns = [
-                        { cur: curBox.x, other: oBox.x, offset: 0 },
-                        { cur: curBox.x, other: oBox.right, offset: 0 },
-                        { cur: curBox.cx, other: oBox.cx, offset: curBox.w / 2 },
-                        { cur: curBox.right, other: oBox.x, offset: curBox.w },
-                        { cur: curBox.right, other: oBox.right, offset: curBox.w }
-                    ];
-
-                    for (let align of xAligns) {
-                        if (Math.abs(align.cur - align.other) < snapThreshold) {
-                            newX = align.other - (align.cur - curBox.x);
-                            snapGuides.x.push(align.other);
-                            break;
-                        }
-                    }
-
-                    const yAligns = [
-                        { cur: curBox.y, other: oBox.y, offset: 0 },
-                        { cur: curBox.y, other: oBox.bottom, offset: 0 },
-                        { cur: curBox.cy, other: oBox.cy, offset: curBox.h / 2 },
-                        { cur: curBox.bottom, other: oBox.y, offset: curBox.h },
-                        { cur: curBox.bottom, other: oBox.bottom, offset: curBox.h }
-                    ];
-
-                    for (let align of yAligns) {
-                        if (Math.abs(align.cur - align.other) < snapThreshold) {
-                            newY = align.other - (align.cur - curBox.y);
-                            snapGuides.y.push(align.other);
-                            break;
-                        }
-                    }
-                });
-
-                let proposed = { ...win, x: newX, y: newY };
-                
-                if (checkPlacement(proposed) !== 'OUT') {
-                    win.x = newX; win.y = newY;
-                } else {
-                    let statusX = checkPlacement({ ...win, x: newX });
-                    let statusY = checkPlacement({ ...win, y: newY });
-                    
-                    if (statusX !== 'OUT') { win.x = newX; }
-                    if (statusY !== 'OUT') { win.y = newY; }
-                }
-                if (is3DInitialized) { updateAll(); } else { generateSVG(); }
-
-            } else if (dragInfo.mode === 'resize') {
-                snapGuides = { x: [], y: [] };
-                let newW = dragInfo.startW + (currentMouseX - dragInfo.offsetX);
-                let newH = dragInfo.startH + (currentMouseY - dragInfo.offsetY);
-                if (win.shape === 'round-top') {
-                    newW = Math.max(4, newW);
-                    newH = Math.max(newW / 2 + 2, newH); 
-                } else if (win.shape === 'grid2x2') {
-                    newW = Math.max(6, newW);
-                    newH = Math.max(6, newH);
-                } else {
-                    newW = Math.max(3, newW);
-                    newH = Math.max(3, newH);
-                }
-                
-                let proposed = { ...win, w: newW, h: newH };
-                if (checkPlacement(proposed) !== 'OUT') {
-                    win.w = newW; win.h = newH;
-                    if (win.type === 'door') lastDoorSize = { w: newW, h: newH };
-                    else lastWinSize = { w: newW, h: newH };
-                }
-                if (is3DInitialized) { updateAll(); } else { generateSVG(); }
-            }
-        }
-    }
-    
-    function endDrag(e) { 
-        if (dragInfo.index >= 0 && dragInfo.mode === 'move') {
-            const clientX = e && e.changedTouches ? e.changedTouches[0].clientX : (e ? e.clientX : dragInfo.startClientX);
-            const clientY = e && e.changedTouches ? e.changedTouches[0].clientY : (e ? e.clientY : dragInfo.startClientY);
-            const dist = Math.hypot(clientX - dragInfo.startClientX, clientY - dragInfo.startClientY);
-            
-            if (dist < 5) {
-                let win = windows[dragInfo.index];
-                let proposed = { ...win, rotation: ((win.rotation || 0) + 270) % 360 };
-                if (checkPlacement(proposed) !== 'OUT') {
-                    win.rotation = proposed.rotation;
-                }
-            }
-        }
-        dragInfo.index = -1; 
-        dragInfo.mode = null; 
-        snapGuides = { x: [], y: [] };
-        updateAll();
+          }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `Note_${state.paper.preset}_${W}x${H}mm.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          closeExportModal();
+          showToast('高解像度PNG画像 (300dpi) を書き出しました');
+        }, 'image/png');
+      } catch (err) {
+        console.error(err);
+        showToast('PNG生成中にエラーが発生しました');
+      }
     }
 
-    document.addEventListener('mousedown', startDrag, { passive: false });
-    document.addEventListener('mousemove', moveDrag, { passive: false });
-    document.addEventListener('mouseup', endDrag);
-    document.addEventListener('touchstart', startDrag, { passive: false });
-    document.addEventListener('touchmove', moveDrag, { passive: false });
-    document.addEventListener('touchend', endDrag);
+    function hexToRgb(hex) {
+      const clean = hex.replace('#', '');
+      const bigint = parseInt(clean, 16);
+      return {
+        r: (bigint >> 16) & 255,
+        g: (bigint >> 8) & 255,
+        b: bigint & 255
+      };
+    }
 
-    function checkAndInit() {
-        if (typeof THREE !== 'undefined' && typeof THREE.OrbitControls !== 'undefined') {
-            try { init3D(); } catch (e) { console.error("3D初期化エラー:", e); }
-            updateAll();
+    function blendWithPaper(rgb, alpha) {
+      return {
+        r: Math.round(rgb.r * alpha + 255 * (1 - alpha)),
+        g: Math.round(rgb.g * alpha + 255 * (1 - alpha)),
+        b: Math.round(rgb.b * alpha + 255 * (1 - alpha))
+      };
+    }
+
+    /**
+     * 全体再描画 & UI同期
+     */
+    function refreshAll() {
+      const mount = document.getElementById('svg-mount');
+      mount.innerHTML = renderSVGString(state.view.showDims, false);
+
+      const activeLayers = state.layers.filter(l => l.enabled);
+      document.getElementById('header-spec-badge').textContent =
+        `${state.paper.preset} (${state.paper.width}×${state.paper.height}mm) / ${activeLayers.length}レイヤー`;
+
+      // 削除件数集計
+      const totalDeleted = state.layers.reduce((acc, l) => acc + Object.keys(l.deletedKeys || {}).length, 0);
+      const badge = document.getElementById('deleted-count-badge');
+      if (totalDeleted > 0) {
+        badge.textContent = totalDeleted;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      const curLayerDeleted = Object.keys(state.layers[state.selectedLayerIndex].deletedKeys || {}).length;
+      document.getElementById('layer-deleted-summary').textContent = `削除済: ${curLayerDeleted}本`;
+
+      // 操作モードUI更新
+      updateModeButtonsUI();
+
+      // 見開き・ガイドボタン状態
+      const btnSpread = document.getElementById('btn-toggle-spread');
+      btnSpread.className = state.view.spreadMode
+        ? 'bg-studio-ink text-white border border-studio-ink rounded-xl px-2.5 py-1.5 text-[11px] font-bold shadow-sm flex items-center gap-1'
+        : 'bg-white/95 backdrop-blur-md border border-studio-border rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-studio-ink shadow-sm flex items-center gap-1';
+
+      const btnDims = document.getElementById('btn-toggle-dims');
+      btnDims.style.opacity = state.view.showDims ? '1' : '0.55';
+
+      applyViewportLayout();
+      syncControlValues();
+    }
+
+    function updateModeButtonsUI() {
+      const modes = ['pan', 'move', 'eraser'];
+      modes.forEach(m => {
+        const btn = document.getElementById(`mode-btn-${m}`);
+        const isActive = state.view.interactionMode === m;
+        if (m === 'eraser' && isActive) {
+          btn.className = 'px-2 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 transition bg-rose-600 text-white';
+        } else if (isActive) {
+          btn.className = 'px-2 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 transition bg-studio-ink text-white';
         } else {
-            setTimeout(checkAndInit, 100);
+          btn.className = 'px-2 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 transition text-studio-muted hover:bg-stone-100';
         }
-    }
-    checkAndInit();
+      });
 
-    function updateAll() {
-        const wInput = document.getElementById('pc-width');
-        const dInput = document.getElementById('pc-depth');
-        const hInput = document.getElementById('pc-wallHeight');
-        const rhInput = document.getElementById('pc-roofHeight');
-        const rzInput = document.getElementById('pc-roofOffset');
-        
-        const w = Math.max(1, parseFloat(wInput.value) || 1);
-        const d = Math.max(1, parseFloat(dInput.value) || 1);
-        const h = Math.max(1, parseFloat(hInput.value) || 1);
-        const rh = Math.max(1, parseFloat(rhInput.value) || 1);
-        const rz = parseFloat(rzInput.value) || 0;
+      const banner = document.getElementById('mode-helper-banner');
+      const bannerText = document.getElementById('mode-helper-text');
+      const bannerUndo = document.getElementById('btn-banner-undo');
 
-        const g = 5;
-        const rLenF = Math.sqrt(Math.pow(d/2 - rz, 2) + rh*rh);
-        const rLenB = Math.sqrt(Math.pow(d/2 + rz, 2) + rh*rh);
-        const max_rl = Math.max(rLenF, rLenB);
-        
-        const flatW = g + 2 * w + 2 * d; 
-        const flatH = g + max_rl + h;
-        const totalH = h + rh;
-
-        const flatSizeEl = document.getElementById('flat-size');
-        const assembledSizeEl = document.getElementById('assembled-size');
-        if(flatSizeEl) flatSizeEl.innerText = `${flatH.toFixed(1)} × ${flatW.toFixed(1)}`;
-        if(assembledSizeEl) assembledSizeEl.innerText = `${d.toFixed(1)} × ${w.toFixed(1)} × ${totalH.toFixed(1)}`;
-
-        try { generateSVG(); } 
-        catch (e) { document.getElementById('svg-preview').innerHTML = "<p style='color:red;'>展開図の生成に失敗しました。</p>"; }
-
-        try { if (is3DInitialized) update3D(); } 
-        catch (e) { console.error("3D更新エラー:", e); }
-    }
-
-    function getTransformedPoints(win) {
-        const cx = win.x + win.w / 2;
-        const cy = win.y + win.h / 2;
-        const rad = ((win.rotation || 0) * Math.PI) / 180;
-        const cos = Math.cos(rad);
-        const sin = Math.sin(rad);
-
-        function rot(px, py) {
-            const dx = px - cx;
-            const dy = py - cy;
-            return {
-                x: cx + dx * cos - dy * sin,
-                y: cy + dx * sin + dy * cos
-            };
-        }
-
-        let mainPts = [];
-        let hingePts = [];
-        let extraPaths = [];
-
-        if (win.shape === 'diamond') {
-            let rawMain = [
-                { x: cx, y: win.y },
-                { x: win.x + win.w, y: cy },
-                { x: cx, y: win.y + win.h },
-                { x: win.x, y: cy },
-                { x: cx, y: win.y }
-            ];
-            mainPts = rawMain.map(p => rot(p.x, p.y));
-        } else if (win.shape === 'grid2x2') {
-            const wx = win.x, wy = win.y, ww = win.w, wh = win.h;
-            const gap = Math.min(Math.min(ww, wh) * 0.3, Math.max(0.8, Math.min(ww, wh) * 0.12));
-            const cellW = (ww - gap) / 2;
-            const cellH = (wh - gap) / 2;
-
-            if (cellW > 0 && cellH > 0) {
-                const rects = [
-                    { x: wx, y: wy },
-                    { x: wx + cellW + gap, y: wy },
-                    { x: wx, y: wy + cellH + gap },
-                    { x: wx + cellW + gap, y: wy + cellH + gap }
-                ];
-
-                rects.forEach((r, idx) => {
-                    let pts = [
-                        {x: r.x, y: r.y},
-                        {x: r.x + cellW, y: r.y},
-                        {x: r.x + cellW, y: r.y + cellH},
-                        {x: r.x, y: r.y + cellH},
-                        {x: r.x, y: r.y}
-                    ].map(p => rot(p.x, p.y));
-
-                    if (idx === 0) {
-                        mainPts = pts;
-                    } else {
-                        extraPaths.push(pts);
-                    }
-                });
-            }
-        } else if (win.shape === 'circle') {
-            const rx = win.w / 2;
-            const ry = win.h / 2;
-            let rawMain = [];
-            const steps = 32;
-            for (let i = 0; i <= steps; i++) {
-                const theta = (i / steps) * 2 * Math.PI;
-                rawMain.push({
-                    x: cx + rx * Math.cos(theta),
-                    y: cy + ry * Math.sin(theta)
-                });
-            }
-            mainPts = rawMain.map(p => rot(p.x, p.y));
-        } else if (win.shape === 'round-top') {
-            const r = win.w / 2;
-            let rawMain = [];
-            let rawHinge = [];
-
-            if (win.type === 'door') {
-                if (win.dir === 'left') {
-                    rawMain.push({x: win.x, y: win.y+win.h}, {x: win.x+win.w, y: win.y+win.h}, {x: win.x+win.w, y: win.y+r});
-                    for(let i=0; i<=16; i++){
-                        const theta = (i/16) * Math.PI;
-                        rawMain.push({ x: win.x + r + r * Math.cos(theta), y: win.y + r - r * Math.sin(theta) }); 
-                    }
-                    rawHinge.push({x: win.x, y: win.y+r}, {x: win.x, y: win.y+win.h});
-                } else if (win.dir === 'right') {
-                    rawMain.push({x: win.x+win.w, y: win.y+win.h}, {x: win.x, y: win.y+win.h}, {x: win.x, y: win.y+r});
-                    for(let i=0; i<=16; i++){
-                        const theta = Math.PI - (i/16) * Math.PI; 
-                        rawMain.push({ x: win.x + r + r * Math.cos(theta), y: win.y + r - r * Math.sin(theta) }); 
-                    }
-                    rawHinge.push({x: win.x+win.w, y: win.y+r}, {x: win.x+win.w, y: win.y+win.h});
-                } else { 
-                    rawMain.push({x: win.x, y: win.y+win.h}, {x: win.x, y: win.y+r});
-                    for(let i=0; i<=16; i++){
-                        const theta = Math.PI - (i/16) * Math.PI; 
-                        rawMain.push({ x: win.x + r + r * Math.cos(theta), y: win.y + r - r * Math.sin(theta) }); 
-                    }
-                    rawMain.push({x: win.x+win.w, y: win.y+win.h});
-                    rawHinge.push({x: win.x, y: win.y+win.h}, {x: win.x+win.w, y: win.y+win.h});
-                }
-            } else { 
-                rawMain.push({x: win.x, y: win.y+win.h}, {x: win.x+win.w, y: win.y+win.h}, {x: win.x+win.w, y: win.y+r});
-                for(let i=0; i<=16; i++){
-                    const theta = (i/16) * Math.PI;
-                    rawMain.push({ x: win.x + r + r * Math.cos(theta), y: win.y + r - r * Math.sin(theta) }); 
-                }
-                rawMain.push({x: win.x, y: win.y+win.h});
-            }
-
-            mainPts = rawMain.map(p => rot(p.x, p.y));
-            hingePts = rawHinge.map(p => rot(p.x, p.y));
-        } else { 
-            let rawMain = [];
-            let rawHinge = [];
-
-            if (win.type === 'door') {
-                if (win.dir === 'left') {
-                    rawMain.push({x: win.x, y: win.y+win.h}, {x: win.x+win.w, y: win.y+win.h}, {x: win.x+win.w, y: win.y}, {x: win.x, y: win.y});
-                    rawHinge.push({x: win.x, y: win.y}, {x: win.x, y: win.y+win.h});
-                } else if (win.dir === 'right') {
-                    rawMain.push({x: win.x+win.w, y: win.y+win.h}, {x: win.x, y: win.y+win.h}, {x: win.x, y: win.y}, {x: win.x+win.w, y: win.y});
-                    rawHinge.push({x: win.x+win.w, y: win.y}, {x: win.x+win.w, y: win.y+win.h});
-                } else { 
-                    rawMain.push({x: win.x, y: win.y+win.h}, {x: win.x, y: win.y}, {x: win.x+win.w, y: win.y}, {x: win.x+win.w, y: win.y+win.h});
-                    rawHinge.push({x: win.x, y: win.y+win.h}, {x: win.x+win.w, y: win.y+win.h});
-                }
-            } else { 
-                rawMain = [
-                    {x: win.x, y: win.y}, {x: win.x+win.w, y: win.y}, 
-                    {x: win.x+win.w, y: win.y+win.h}, {x: win.x, y: win.y+win.h}, {x: win.x, y: win.y}
-                ];
-            }
-
-            mainPts = rawMain.map(p => rot(p.x, p.y));
-            hingePts = rawHinge.map(p => rot(p.x, p.y));
-        }
-
-        return { mainPts, hingePts, extraPaths };
-    }
-
-    function generateSVG() {
-        const wInput = document.getElementById('pc-width');
-        const dInput = document.getElementById('pc-depth');
-        const hInput = document.getElementById('pc-wallHeight');
-        const rhInput = document.getElementById('pc-roofHeight');
-        const zoomStr = document.getElementById('zoom-level') ? document.getElementById('zoom-level').value : 'fit';
-        const isFit = (zoomStr === 'fit');
-        const zoom = parseFloat(zoomStr) || 1;
-        const g = 5;
-
-        const w = Math.max(1, parseFloat(wInput.value) || 1);
-        const d = Math.max(1, parseFloat(dInput.value) || 1);
-        const h = Math.max(1, parseFloat(hInput.value) || 1);
-        const rh = Math.max(1, parseFloat(rhInput.value) || 1);
-        const rz = parseFloat(document.getElementById('pc-roofOffset').value) || 0;
-
-        const dF = d/2 - rz;
-        const dB = d/2 + rz;
-        const rLenF = Math.sqrt(dF*dF + rh*rh);
-        const rLenB = Math.sqrt(dB*dB + rh*rh);
-        const max_rl = Math.max(rLenF, rLenB);
-
-        const rl_1 = rLenB; 
-        const rl_3 = rLenF; 
-        let cutDY_1 = g * (rh / Math.max(0.1, dB)) + 2; 
-        let cutDY_3 = g * (rh / Math.max(0.1, dF)) + 2; 
-
-        const xLeft = g;
-        const xW1 = xLeft + w;
-        const xW2 = xW1 + d;
-        const xW3 = xW2 + w;
-        const xW4 = xW3 + d;
-
-        const yRoofTop1 = max_rl - rl_1 + g;
-        const yRoofTop3 = max_rl - rl_3 + g;
-        const yWallTop = g + max_rl;          
-        const yBottom = yWallTop + h;        
-        const yTrianglePeak = yWallTop - rh; 
-
-        const peak2_x = xW1 + d/2 + rz;
-        const peak4_x = xW3 + d/2 - rz;
-
-        const cutPath = `
-            M ${xLeft} ${yBottom} L ${xLeft} ${yWallTop}
-            L ${xLeft - g} ${yWallTop - cutDY_1} L ${xLeft - g} ${yRoofTop1 + g}
-            L ${xLeft} ${yRoofTop1} L ${xLeft + g} ${yRoofTop1 - g} L ${xW1 - g} ${yRoofTop1 - g}
-            L ${xW1} ${yRoofTop1} L ${xW1 + g} ${yRoofTop1 + g}
-            L ${xW1 + g} ${yWallTop - cutDY_1} L ${xW1} ${yWallTop}
-            L ${peak2_x} ${yTrianglePeak} L ${xW2} ${yWallTop}
-            L ${xW2 - g} ${yWallTop - cutDY_3} L ${xW2 - g} ${yRoofTop3 + g}
-            L ${xW2} ${yRoofTop3} L ${xW3} ${yRoofTop3}
-            L ${xW3 + g} ${yRoofTop3 + g}
-            L ${xW3 + g} ${yWallTop - cutDY_3} L ${xW3} ${yWallTop}
-            L ${peak4_x} ${yTrianglePeak} L ${xW4} ${yWallTop}
-            L ${xW4 + g} ${yWallTop + g} L ${xW4 + g} ${yBottom - g}
-            L ${xW4} ${yBottom} Z
-        `;
-
-        const foldPath = `
-            M ${xW1} ${yBottom} L ${xW1} ${yWallTop} M ${xW2} ${yBottom} L ${xW2} ${yWallTop}
-            M ${xW3} ${yBottom} L ${xW3} ${yWallTop} M ${xW4} ${yBottom} L ${xW4} ${yWallTop}
-            M ${xLeft} ${yWallTop} L ${xW1} ${yWallTop} M ${xW2} ${yWallTop} L ${xW3} ${yWallTop}
-            M ${xLeft} ${yRoofTop1} L ${xLeft} ${yWallTop} M ${xW1} ${yRoofTop1} L ${xW1} ${yWallTop}
-            M ${xW2} ${yRoofTop3} L ${xW2} ${yWallTop} M ${xW3} ${yRoofTop3} L ${xW3} ${yWallTop}
-            M ${xLeft} ${yRoofTop1} L ${xW1} ${yRoofTop1}
-        `;
-
-        let windowSVG = "";
-        windows.forEach((win, index) => {
-            const { mainPts, hingePts, extraPaths } = getTransformedPoints(win);
-
-            function ptsToD(pts) {
-                if (!pts || pts.length === 0) return "";
-                let d = `M ${pts[0].x} ${pts[0].y}`;
-                for (let i = 1; i < pts.length; i++) {
-                    d += ` L ${pts[i].x} ${pts[i].y}`;
-                }
-                return d;
-            }
-
-            if (mainPts.length > 0) {
-                windowSVG += `<path d="${ptsToD(mainPts)}" fill="none" stroke="black" stroke-width="1" />`;
-            }
-            if (hingePts && hingePts.length > 0) {
-                windowSVG += `<path d="${ptsToD(hingePts)}" fill="none" stroke="magenta" stroke-width="1" />`;
-            }
-            if (extraPaths && extraPaths.length > 0) {
-                extraPaths.forEach(p => {
-                    windowSVG += `<path d="${ptsToD(p)}" fill="none" stroke="black" stroke-width="1" />`;
-                });
-            }
-
-            const rot = (win.rotation || 0) % 180;
-            const bboxW = rot === 0 ? win.w : win.h;
-            const bboxH = rot === 0 ? win.h : win.w;
-            const bboxX = win.x + win.w / 2 - bboxW / 2;
-            const bboxY = win.y + win.h / 2 - bboxH / 2;
-
-            const cx = bboxX + bboxW / 2;
-            const cy = bboxY + bboxH / 2;
-
-            windowSVG += `<rect class="window-rect print-hidden" data-index="${index}" x="${bboxX}" y="${bboxY}" width="${bboxW}" height="${bboxH}" fill="transparent" stroke="none" style="pointer-events:all; cursor:move;" />`;
-            
-            windowSVG += `<g class="move-handle print-hidden" data-index="${index}" style="pointer-events:all; cursor:move;">
-                <circle cx="${cx}" cy="${cy}" r="6" fill="rgba(255,255,255,0.7)" stroke="#666" stroke-width="0.5" style="pointer-events:none;"/>
-                <path d="M ${cx} ${cy-3.5} L ${cx} ${cy+3.5} M ${cx-3.5} ${cy} L ${cx+3.5} ${cy}" stroke="#333" stroke-width="1.5" stroke-linecap="round" style="pointer-events:none;"/>
-            </g>`;
-
-            windowSVG += `<rect class="resize-handle print-hidden" data-index="${index}" x="${bboxX + bboxW - 3}" y="${bboxY + bboxH - 3}" width="6" height="6" fill="white" stroke="black" stroke-width="0.5" style="pointer-events:all; cursor:se-resize;" />`;
-            
-            windowSVG += `<g class="delete-group print-hidden" style="pointer-events:all;">
-                <circle class="delete-btn delete-icon" data-index="${index}" cx="${bboxX}" cy="${bboxY}" r="3.5" style="pointer-events:all;" />
-                <line x1="${bboxX - 1.8}" y1="${bboxY - 1.8}" x2="${bboxX + 1.8}" y2="${bboxY + 1.8}" stroke="white" stroke-width="0.8" style="pointer-events:none;" />
-                <line x1="${bboxX + 1.8}" y1="${bboxY - 1.8}" x2="${bboxX - 1.8}" y2="${bboxY + 1.8}" stroke="white" stroke-width="0.8" style="pointer-events:none;" />
-            </g>`;
-        });
-
-        const vBoxWidth = xW4 + g + 20;
-        const vBoxHeight = yBottom + 20;
-
-        let guideLinesSVG = "";
-        if (snapGuides.x && snapGuides.x.length > 0) {
-            snapGuides.x.forEach(sx => {
-                guideLinesSVG += `<line class="snap-guide print-hidden" x1="${sx}" y1="0" x2="${sx}" y2="${vBoxHeight}" stroke="#007bff" stroke-width="0.5" stroke-dasharray="2 2" />`;
-            });
-        }
-        if (snapGuides.y && snapGuides.y.length > 0) {
-            snapGuides.y.forEach(sy => {
-                guideLinesSVG += `<line class="snap-guide print-hidden" x1="0" y1="${sy}" x2="${vBoxWidth}" y2="${sy}" stroke="#007bff" stroke-width="0.5" stroke-dasharray="2 2" />`;
-            });
-        }
-
-        let sizeAttr = "";
-        if (isFit) {
-            sizeAttr = `width="100%" height="100%" style="max-width: 100%; max-height: 100%;"`;
+      if (state.view.interactionMode === 'move') {
+        banner.classList.remove('hidden');
+        bannerText.textContent = `レイヤー ${state.selectedLayerIndex + 1}：画面をドラッグして上下左右に移動`;
+        bannerUndo.classList.add('hidden');
+      } else if (state.view.interactionMode === 'eraser') {
+        banner.classList.remove('hidden');
+        bannerText.textContent = `レイヤー ${state.selectedLayerIndex + 1}：線をタップで削除 / 赤点線タップで復活`;
+        if (state.deleteHistory.length > 0) {
+          bannerUndo.classList.remove('hidden');
         } else {
-            const dispWidth = vBoxWidth * zoom;
-            const dispHeight = vBoxHeight * zoom;
-            sizeAttr = `width="${dispWidth}mm" height="${dispHeight}mm"`;
+          bannerUndo.classList.add('hidden');
         }
+      } else {
+        banner.classList.add('hidden');
+      }
 
-        const svgContent = `
-            <svg id="papercraft-svg" xmlns="http://www.w3.org/2000/svg" 
-                 ${sizeAttr} viewBox="0 0 ${vBoxWidth} ${vBoxHeight}">
-                <g transform="translate(10, 10)">
-                    <path d="${cutPath}" fill="none" stroke="black" stroke-width="0.5" stroke-linejoin="round"/>
-                    <path d="${foldPath}" fill="none" stroke="red" stroke-width="0.5" />
-                    ${windowSVG}
-                    ${guideLinesSVG}
-                </g>
-            </svg>
-        `;
-        document.getElementById('svg-preview').innerHTML = svgContent;
+      // パネル内の削除モード切替ボタン表示同期
+      const panelEraserBtn = document.getElementById('btn-panel-toggle-eraser');
+      const panelEraserLabel = document.getElementById('label-panel-eraser');
+      if (state.view.interactionMode === 'eraser') {
+        panelEraserBtn.className = 'py-2 px-3 rounded-xl border border-rose-600 bg-rose-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition';
+        panelEraserLabel.textContent = '削除モード終了';
+      } else {
+        panelEraserBtn.className = 'py-2 px-3 rounded-xl border border-studio-ink bg-white text-studio-ink text-xs font-bold flex items-center justify-center gap-1.5 transition';
+        panelEraserLabel.textContent = '1本削除モードへ';
+      }
     }
 
-    function executeExport() {
-        const format = document.getElementById('export-format').value;
-        if (format === 'pdf') {
-            printToPDF();
-        } else if (format === 'svg') {
-            exportSVG();
-        } else if (format === 'dxf') {
-            exportDXF();
-        }
+    function syncControlValues() {
+      // レイヤータブ1〜3の状態更新
+      state.layers.forEach((layer, idx) => {
+        const tabEl = document.getElementById(`layer-tab-${idx}`);
+        const dotEl = document.getElementById(`layer-dot-${idx}`);
+        const eyeEl = document.getElementById(`layer-eye-${idx}`);
+        const isSelected = idx === state.selectedLayerIndex;
+
+        dotEl.style.backgroundColor = layer.color;
+        tabEl.className = isSelected
+          ? 'cursor-pointer rounded-lg p-1.5 flex items-center justify-between transition bg-white shadow-xs border border-studio-ink text-studio-ink'
+          : 'cursor-pointer rounded-lg p-1.5 flex items-center justify-between transition text-studio-muted hover:bg-white/60 border border-transparent';
+
+        eyeEl.textContent = layer.enabled ? 'ON' : 'OFF';
+        eyeEl.className = layer.enabled
+          ? 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-studio-ink text-white'
+          : 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-stone-200 text-stone-500';
+      });
+
+      const cur = state.layers[state.selectedLayerIndex];
+
+      // 5種類の罫線タイプボタン
+      document.querySelectorAll('.ruletype-btn').forEach(btn => {
+        const active = btn.dataset.ruletype === cur.ruleType;
+        btn.className = active
+          ? 'ruletype-btn py-2 px-1 rounded-xl border-2 border-studio-ink bg-stone-100 text-studio-ink text-[11px] font-bold transition leading-tight text-center'
+          : 'ruletype-btn py-2 px-1 rounded-xl border border-studio-border bg-white text-studio-muted text-[11px] font-semibold transition leading-tight text-center';
+      });
+
+      // ドット vs 線 パラメーター表示切替
+      if (cur.ruleType === 'dot') {
+        document.getElementById('label-spacing').textContent = 'ドットの間隔 (mm)';
+        document.getElementById('panel-line-params').classList.add('hidden');
+        document.getElementById('panel-dot-params').classList.remove('hidden');
+      } else {
+        document.getElementById('label-spacing').textContent = '罫線の間隔 (mm)';
+        document.getElementById('panel-line-params').classList.remove('hidden');
+        document.getElementById('panel-dot-params').classList.add('hidden');
+      }
+
+      // 間隔・太さ・ドット径
+      document.getElementById('input-layer-spacing').value = cur.spacing.toFixed(1);
+      document.getElementById('range-layer-spacing').value = Math.min(30, cur.spacing);
+
+      document.getElementById('input-layer-thickness').value = cur.thickness.toFixed(2);
+      document.getElementById('range-layer-thickness').value = Math.min(1.5, cur.thickness);
+
+      document.getElementById('input-layer-dotDiameter').value = cur.dotDiameter.toFixed(2);
+      document.getElementById('range-layer-dotDiameter').value = Math.min(2.5, cur.dotDiameter);
+
+      // 色 & 不透明度
+      document.getElementById('input-layer-color').value = cur.color;
+      document.getElementById('input-layer-hex').value = cur.color.toUpperCase();
+      document.getElementById('range-layer-opacity').value = cur.opacity;
+      document.getElementById('val-layer-opacity').textContent = `${Math.round(cur.opacity * 100)}%`;
+
+      // オフセットX・Y
+      document.getElementById('val-offset-x').textContent = `${cur.offsetX >= 0 ? '+' : ''}${cur.offsetX.toFixed(1)} mm`;
+      document.getElementById('range-offset-x').value = Math.max(-50, Math.min(50, cur.offsetX));
+      document.getElementById('val-offset-y').textContent = `${cur.offsetY >= 0 ? '+' : ''}${cur.offsetY.toFixed(1)} mm`;
+      document.getElementById('range-offset-y').value = Math.max(-50, Math.min(50, cur.offsetY));
+
+      // 用紙サイズ & 上下左右余白
+      document.querySelectorAll('.paper-btn').forEach(btn => {
+        const active = btn.dataset.paper === state.paper.preset;
+        btn.className = active
+          ? 'paper-btn py-2 rounded-xl border-2 border-studio-ink bg-stone-100 text-studio-ink text-xs font-bold transition'
+          : 'paper-btn py-2 rounded-xl border border-studio-border bg-white text-studio-muted text-xs font-semibold transition';
+      });
+      document.getElementById('input-paper-width').value = state.paper.width;
+      document.getElementById('input-paper-height').value = state.paper.height;
+
+      ['top', 'bottom', 'left', 'right'].forEach(side => {
+        document.getElementById(`val-margin-${side}`).textContent = `${state.margins[side].toFixed(1)} mm`;
+        document.getElementById(`range-margin-${side}`).value = state.margins[side];
+      });
+
+      document.getElementById('chk-frame-border').checked = state.frameBorder;
+      document.getElementById('chk-crop-marks').checked = state.showCropMarks;
     }
 
-    function exportSVG() {
-        const zoomSelect = document.getElementById('zoom-level');
-        const prevZoom = zoomSelect ? zoomSelect.value : '1';
-        if (zoomSelect) zoomSelect.value = '1';
-        snapGuides = { x: [], y: [] };
-        generateSVG();
-
-        const svgElement = document.getElementById('papercraft-svg');
-        if(!svgElement) {
-            if (zoomSelect) { zoomSelect.value = prevZoom; generateSVG(); }
-            return;
-        }
-        
-        const clone = svgElement.cloneNode(true);
-        const hiddens = clone.querySelectorAll('.print-hidden');
-        hiddens.forEach(el => el.remove());
-        
-        const svgData = new XMLSerializer().serializeToString(clone);
-        const blob = new Blob([svgData], {type: "image/svg+xml;charset=utf-8"});
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "papercraft.svg";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        
-        if (zoomSelect) {
-            zoomSelect.value = prevZoom;
-            generateSVG();
-        }
-        endDrag();
+    /**
+     * レイヤー基本操作
+     */
+    function selectLayer(idx) {
+      state.selectedLayerIndex = idx;
+      refreshAll();
     }
 
-    function exportDXF() {
-        snapGuides = { x: [], y: [] };
-        generateSVG();
+    function toggleLayerEnabled(idx) {
+      state.layers[idx].enabled = !state.layers[idx].enabled;
+      state.selectedLayerIndex = idx;
+      refreshAll();
+    }
 
-        let dxf = "";
-        dxf += "0\nSECTION\n2\nHEADER\n0\nENDSEC\n";
-        dxf += "0\nSECTION\n2\nTABLES\n";
-        dxf += "0\nTABLE\n2\nLTYPE\n70\n1\n";
-        dxf += "0\nLTYPE\n2\nCONTINUOUS\n70\n0\n3\nSolid line\n72\n65\n73\n0\n40\n0.0\n";
-        dxf += "0\nENDTAB\n";
-        dxf += "0\nTABLE\n2\nLAYER\n70\n2\n";
-        dxf += "0\nLAYER\n2\nCUT\n70\n0\n62\n7\n6\nCONTINUOUS\n";
-        dxf += "0\nLAYER\n2\nSCORE\n70\n0\n62\n1\n6\nCONTINUOUS\n";
-        dxf += "0\nENDTAB\n0\nENDSEC\n";
-        
-        dxf += "0\nSECTION\n2\nENTITIES\n";
+    function setLayerProp(prop, val) {
+      const cur = state.layers[state.selectedLayerIndex];
+      cur[prop] = val;
+      if (!cur.enabled) cur.enabled = true;
+      refreshAll();
+    }
 
-        function addLine(layer, x1, y1, x2, y2) {
-            const dx1 = x1 + 10;
-            const dy1 = -(y1 + 10);
-            const dx2 = x2 + 10;
-            const dy2 = -(y2 + 10);
-            dxf += `0\nLINE\n8\n${layer}\n10\n${dx1.toFixed(4)}\n20\n${dy1.toFixed(4)}\n30\n0.0\n11\n${dx2.toFixed(4)}\n21\n${dy2.toFixed(4)}\n31\n0.0\n`;
+    function stepLayerProp(prop, delta, min, max) {
+      const cur = state.layers[state.selectedLayerIndex];
+      const next = Math.min(max, Math.max(min, Math.round((cur[prop] + delta) * 100) / 100));
+      cur[prop] = next;
+      if (!cur.enabled) cur.enabled = true;
+      refreshAll();
+    }
+
+    function updateLayerNumber(prop, rawVal, min, max) {
+      const num = parseFloat(rawVal);
+      if (isNaN(num)) return;
+      const cur = state.layers[state.selectedLayerIndex];
+      cur[prop] = Math.min(max, Math.max(min, num));
+      if (!cur.enabled) cur.enabled = true;
+      refreshAll();
+    }
+
+    function updateLayerHex(rawHex) {
+      let hex = rawHex.trim();
+      if (!hex.startsWith('#')) hex = '#' + hex;
+      const hexPattern = new RegExp('^#[0-9A-Fa-f]{6}$');
+      if (hexPattern.test(hex)) {
+        setLayerProp('color', hex);
+      } else {
+        syncControlValues();
+      }
+    }
+
+    /**
+     * レイヤー上下左右オフセット操作
+     */
+    function nudgeLayerOffset(dx, dy) {
+      const cur = state.layers[state.selectedLayerIndex];
+      cur.offsetX = Math.round((cur.offsetX + dx) * 10) / 10;
+      cur.offsetY = Math.round((cur.offsetY + dy) * 10) / 10;
+      if (!cur.enabled) cur.enabled = true;
+      refreshAll();
+    }
+
+    function updateLayerOffset(prop, rawVal) {
+      const num = parseFloat(rawVal);
+      if (isNaN(num)) return;
+      const cur = state.layers[state.selectedLayerIndex];
+      cur[prop] = Math.round(num * 10) / 10;
+      if (!cur.enabled) cur.enabled = true;
+      refreshAll();
+    }
+
+    function resetLayerOffset() {
+      const cur = state.layers[state.selectedLayerIndex];
+      cur.offsetX = 0.0;
+      cur.offsetY = 0.0;
+      refreshAll();
+      showToast(`レイヤー ${cur.id} の位置をリセットしました`);
+    }
+
+    /**
+     * 罫線1本ずつの個別削除・ピンポイント復活・Undo・全復活
+     */
+    function togglePrimitiveDelete(layerIdx, key) {
+      const layer = state.layers[layerIdx];
+      if (!layer) return;
+      if (!layer.deletedKeys) layer.deletedKeys = {};
+
+      if (layer.deletedKeys[key]) {
+        // 削除済みゴーストをタップ -> ピンポイント復活
+        delete layer.deletedKeys[key];
+        showToast('選択した罫線を復活しました');
+      } else {
+        // 通常の線をタップ -> 1本削除
+        layer.deletedKeys[key] = true;
+        state.deleteHistory.push({ layerIdx, key });
+      }
+      refreshAll();
+    }
+
+    function undoLastDelete() {
+      while (state.deleteHistory.length > 0) {
+        const last = state.deleteHistory.pop();
+        const layer = state.layers[last.layerIdx];
+        if (layer && layer.deletedKeys && layer.deletedKeys[last.key]) {
+          delete layer.deletedKeys[last.key];
+          refreshAll();
+          showToast(`レイヤー ${last.layerIdx + 1} の1本を復活しました`);
+          return;
         }
+      }
+      showToast('戻せる削除履歴がありません');
+    }
 
-        function parsePathToLines(pathStr, layer) {
-            const commands = pathStr.match(/[MLZ][^MLZ]*/g);
-            if(!commands) return;
-            let startX = 0, startY = 0;
-            let curX = 0, curY = 0;
-            for(let cmd of commands) {
-                let type = cmd.charAt(0);
-                let coords = cmd.slice(1).trim().split(/[\s,]+/).filter(v => v !== "").map(parseFloat);
-                if(type === 'M') {
-                    curX = coords[0]; curY = coords[1];
-                    startX = curX; startY = curY;
-                } else if(type === 'L') {
-                    for(let i=0; i<coords.length; i+=2) {
-                        let nx = coords[i], ny = coords[i+1];
-                        addLine(layer, curX, curY, nx, ny);
-                        curX = nx; curY = ny;
-                    }
-                } else if(type === 'Z') {
-                    addLine(layer, curX, curY, startX, startY);
-                    curX = startX; curY = startY;
-                }
-            }
-        }
+    function restoreCurrentLayerDeleted() {
+      const cur = state.layers[state.selectedLayerIndex];
+      cur.deletedKeys = {};
+      state.deleteHistory = state.deleteHistory.filter(item => item.layerIdx !== state.selectedLayerIndex);
+      refreshAll();
+      showToast(`レイヤー ${cur.id} の罫線をすべて復活しました`);
+    }
 
-        const w = Math.max(1, parseFloat(document.getElementById('pc-width').value) || 1);
-        const d = Math.max(1, parseFloat(document.getElementById('pc-depth').value) || 1);
-        const h = Math.max(1, parseFloat(document.getElementById('pc-wallHeight').value) || 1);
-        const rh = Math.max(1, parseFloat(document.getElementById('pc-roofHeight').value) || 1);
-        const rz = parseFloat(document.getElementById('pc-roofOffset').value) || 0;
-        const g = 5;
+    function restoreAllLayersDeleted() {
+      state.layers.forEach(l => {
+        l.deletedKeys = {};
+      });
+      state.deleteHistory = [];
+      refreshAll();
+      showToast('全レイヤーの罫線をすべて復活しました');
+    }
 
-        const dF = d/2 - rz;
-        const dB = d/2 + rz;
-        const rLenF = Math.sqrt(dF*dF + rh*rh);
-        const rLenB = Math.sqrt(dB*dB + rh*rh);
-        const max_rl = Math.max(rLenF, rLenB);
+    /**
+     * 用紙・余白ハンドラ
+     */
+    function setPaperPreset(preset, w, h) {
+      state.paper.preset = preset;
+      state.paper.width = w;
+      state.paper.height = h;
+      refreshAll();
+    }
 
-        const rl_1 = rLenB; 
-        const rl_3 = rLenF; 
-        let cutDY_1 = g * (rh / Math.max(0.1, dB)) + 2; 
-        let cutDY_3 = g * (rh / Math.max(0.1, dF)) + 2; 
+    function stepPaperDim(dim, delta) {
+      state.paper.preset = 'CUSTOM';
+      state.paper[dim] = Math.min(594, Math.max(40, state.paper[dim] + delta));
+      refreshAll();
+    }
 
-        const xLeft = g;
-        const xW1 = xLeft + w;
-        const xW2 = xW1 + d;
-        const xW3 = xW2 + w;
-        const xW4 = xW3 + d;
+    function updatePaperDim(dim, rawVal) {
+      const num = parseFloat(rawVal);
+      if (isNaN(num)) return;
+      state.paper.preset = 'CUSTOM';
+      state.paper[dim] = Math.min(594, Math.max(40, num));
+      refreshAll();
+    }
 
-        const yRoofTop1 = max_rl - rl_1 + g;
-        const yRoofTop3 = max_rl - rl_3 + g;
-        const yWallTop = g + max_rl;          
-        const yBottom = yWallTop + h;        
-        const yTrianglePeak = yWallTop - rh; 
+    function stepMargin(side, delta) {
+      state.margins[side] = Math.min(80, Math.max(0, Math.round((state.margins[side] + delta) * 10) / 10));
+      refreshAll();
+    }
 
-        const peak2_x = xW1 + d/2 + rz;
-        const peak4_x = xW3 + d/2 - rz;
+    function updateMargin(side, rawVal) {
+      const num = parseFloat(rawVal);
+      if (isNaN(num)) return;
+      state.margins[side] = Math.min(80, Math.max(0, num));
+      refreshAll();
+    }
 
-        const cutPath = `
-            M ${xLeft} ${yBottom} L ${xLeft} ${yWallTop}
-            L ${xLeft - g} ${yWallTop - cutDY_1} L ${xLeft - g} ${yRoofTop1 + g}
-            L ${xLeft} ${yRoofTop1} L ${xLeft + g} ${yRoofTop1 - g} L ${xW1 - g} ${yRoofTop1 - g}
-            L ${xW1} ${yRoofTop1} L ${xW1 + g} ${yRoofTop1 + g}
-            L ${xW1 + g} ${yWallTop - cutDY_1} L ${xW1} ${yWallTop}
-            L ${peak2_x} ${yTrianglePeak} L ${xW2} ${yWallTop}
-            L ${xW2 - g} ${yWallTop - cutDY_3} L ${xW2 - g} ${yRoofTop3 + g}
-            L ${xW2} ${yRoofTop3} L ${xW3} ${yRoofTop3}
-            L ${xW3 + g} ${yRoofTop3 + g}
-            L ${xW3 + g} ${yWallTop - cutDY_3} L ${xW3} ${yWallTop}
-            L ${peak4_x} ${yTrianglePeak} L ${xW4} ${yWallTop}
-            L ${xW4 + g} ${yWallTop + g} L ${xW4 + g} ${yBottom - g}
-            L ${xW4} ${yBottom} Z
-        `;
+    /**
+     * 現在の描画エリアサイズを保ったまま、用紙の上下左右の中央に配置する
+     */
+    function centerRuleArea() {
+      const W = state.paper.width;
+      const H = state.paper.height;
+      const areaW = Math.max(0, W - state.margins.left - state.margins.right);
+      const areaH = Math.max(0, H - state.margins.top - state.margins.bottom);
 
-        const foldPath = `
-            M ${xW1} ${yBottom} L ${xW1} ${yWallTop} M ${xW2} ${yBottom} L ${xW2} ${yWallTop}
-            M ${xW3} ${yBottom} L ${xW3} ${yWallTop} M ${xW4} ${yBottom} L ${xW4} ${yWallTop}
-            M ${xLeft} ${yWallTop} L ${xW1} ${yWallTop} M ${xW2} ${yWallTop} L ${xW3} ${yWallTop}
-            M ${xLeft} ${yRoofTop1} L ${xLeft} ${yWallTop} M ${xW1} ${yRoofTop1} L ${xW1} ${yWallTop}
-            M ${xW2} ${yRoofTop3} L ${xW2} ${yWallTop} M ${xW3} ${yRoofTop3} L ${xW3} ${yWallTop}
-            M ${xLeft} ${yRoofTop1} L ${xW1} ${yRoofTop1}
-        `;
+      const hMargin = Math.round(((W - areaW) / 2) * 10) / 10;
+      const vMargin = Math.round(((H - areaH) / 2) * 10) / 10;
 
-        parsePathToLines(cutPath, "CUT");
-        parsePathToLines(foldPath, "SCORE");
+      state.margins.left = hMargin;
+      state.margins.right = hMargin;
+      state.margins.top = vMargin;
+      state.margins.bottom = vMargin;
 
-        windows.forEach(win => {
-            const { mainPts, hingePts, extraPaths } = getTransformedPoints(win);
-            
-            function ptsToLines(pts, layer) {
-                if (!pts || pts.length < 2) return;
-                for(let i=0; i<pts.length-1; i++){
-                    addLine(layer, pts[i].x, pts[i].y, pts[i+1].x, pts[i+1].y);
-                }
-            }
-            
-            if (mainPts && mainPts.length > 0) ptsToLines(mainPts, "CUT");
-            if (hingePts && hingePts.length > 0) ptsToLines(hingePts, "SCORE");
-            if (extraPaths && extraPaths.length > 0) {
-                extraPaths.forEach(p => ptsToLines(p, "CUT"));
-            }
+      refreshAll();
+      showToast('罫線エリアを用紙の中央に配置しました');
+    }
+
+    function toggleFrameBorder(checked) {
+      state.frameBorder = checked;
+      refreshAll();
+    }
+
+    function toggleCropMarks(checked) {
+      state.showCropMarks = checked;
+      refreshAll();
+    }
+
+    function toggleDimOverlay() {
+      state.view.showDims = !state.view.showDims;
+      refreshAll();
+    }
+
+    function toggleSpreadMode() {
+      state.view.spreadMode = !state.view.spreadMode;
+      refreshAll();
+    }
+
+    function setInteractionMode(mode) {
+      state.view.interactionMode = mode;
+      refreshAll();
+    }
+
+    function toggleEraserModeFromPanel() {
+      const next = state.view.interactionMode === 'eraser' ? 'pan' : 'eraser';
+      setInteractionMode(next);
+    }
+
+    function resetAllDefaults() {
+      state = createDefaultState();
+      refreshAll();
+      fitPageToViewport();
+      showToast('初期設定にリセットしました');
+    }
+
+    function adjustZoom(delta) {
+      state.view.zoom = Math.min(6.0, Math.max(0.6, Math.round((state.view.zoom + delta) * 100) / 100));
+      applyViewportLayout();
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isTarget = btn.dataset.tab === tabName;
+        btn.className = isTarget
+          ? 'tab-btn active-tab flex-1 py-2 px-2 text-xs font-bold rounded-t-xl border-b-2 border-studio-ink text-studio-ink whitespace-nowrap transition'
+          : 'tab-btn flex-1 py-2 px-2 text-xs font-semibold rounded-t-xl border-b-2 border-transparent text-studio-muted hover:text-studio-ink whitespace-nowrap transition';
+      });
+      document.querySelectorAll('.tab-content').forEach(content => {
+        content.classList.toggle('hidden', content.id !== `tab-${tabName}`);
+      });
+      document.getElementById('controls-scroll-area').scrollTop = 0;
+    }
+
+    function openExportModal() {
+      const activeCount = state.layers.filter(l => l.enabled).length;
+      document.getElementById('export-summary-text').textContent =
+        `${state.paper.preset} (${state.paper.width}×${state.paper.height}mm) / ${activeCount}レイヤー構成`;
+      document.getElementById('export-modal').classList.remove('hidden');
+    }
+
+    function closeExportModal() {
+      document.getElementById('export-modal').classList.add('hidden');
+    }
+
+    function adjustExportPages(delta) {
+      state.export.pages = Math.min(50, Math.max(1, state.export.pages + delta));
+      document.getElementById('export-page-count').textContent = `${state.export.pages} P`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast-msg');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    /**
+     * 十字移動ボタンの長押し連続移動セットアップ
+     */
+    function setupHoldMoveButtons() {
+      let holdTimeout = null;
+      let holdInterval = null;
+
+      const clearHold = () => {
+        clearTimeout(holdTimeout);
+        clearInterval(holdInterval);
+      };
+
+      document.querySelectorAll('.hold-move-btn').forEach(btn => {
+        const dx = parseFloat(btn.dataset.holdDx);
+        const dy = parseFloat(btn.dataset.holdDy);
+
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          nudgeLayerOffset(dx, dy);
+          clearHold();
+          holdTimeout = setTimeout(() => {
+            holdInterval = setInterval(() => {
+              nudgeLayerOffset(dx, dy);
+            }, 65);
+          }, 320);
         });
 
-        dxf += "0\nENDSEC\n0\nEOF\n";
-
-        const blob = new Blob([dxf], { type: "text/plain;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "papercraft.dxf";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        
-        endDrag();
+        btn.addEventListener('pointerup', clearHold);
+        btn.addEventListener('pointerleave', clearHold);
+        btn.addEventListener('pointercancel', clearHold);
+      });
     }
 
-    function printToPDF() {
-        const zoomSelect = document.getElementById('zoom-level');
-        const prevZoom = zoomSelect ? zoomSelect.value : '1';
-        if (zoomSelect) zoomSelect.value = '1';
-        snapGuides = { x: [], y: [] };
-        generateSVG();
+    /**
+     * プレビュー上のパン・ピンチズーム・レイヤードラッグ移動・消しゴムタップ判定
+     */
+    function setupViewportGestures() {
+      const viewport = document.getElementById('preview-viewport');
+      let isDragging = false;
+      let pointerDownX = 0;
+      let pointerDownY = 0;
+      let startPanX = 0;
+      let startPanY = 0;
+      let startOffsetX = 0;
+      let startOffsetY = 0;
+      let initialPinchDist = 0;
+      let initialZoom = 1;
 
-        const svgElement = document.getElementById('papercraft-svg');
-        if(!svgElement) {
-            if (zoomSelect) { zoomSelect.value = prevZoom; generateSVG(); }
-            return;
+      viewport.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+
+        isDragging = true;
+        pointerDownX = e.clientX;
+        pointerDownY = e.clientY;
+        startPanX = state.view.panX;
+        startPanY = state.view.panY;
+
+        const curLayer = state.layers[state.selectedLayerIndex];
+        startOffsetX = curLayer.offsetX;
+        startOffsetY = curLayer.offsetY;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dxPx = e.clientX - pointerDownX;
+        const dyPx = e.clientY - pointerDownY;
+
+        if (state.view.interactionMode === 'move') {
+          // 画面上の移動pxをmm単位に換算してレイヤー位置を更新
+          const pxPerMm = Math.max(0.5, state.view.baseScale * state.view.zoom);
+          const curLayer = state.layers[state.selectedLayerIndex];
+          curLayer.offsetX = Math.round((startOffsetX + dxPx / pxPerMm) * 2) / 2;
+          curLayer.offsetY = Math.round((startOffsetY + dyPx / pxPerMm) * 2) / 2;
+          if (!curLayer.enabled) curLayer.enabled = true;
+          refreshAll();
+        } else if (state.view.interactionMode === 'pan') {
+          state.view.panX = startPanX + dxPx;
+          state.view.panY = startPanY + dyPx;
+          applyViewportLayout();
         }
-        const w = parseFloat(svgElement.getAttribute('width'));
-        const h = parseFloat(svgElement.getAttribute('height'));
-        
-        const printWin = window.open('', '_blank');
-        printWin.document.write(`
-            <!DOCTYPE html><html><head><title>家展開図</title>
-            <style>
-                html, body { margin: 0; padding: 0; background: #fff; }
-                body { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-                svg { border: none; display: block; }
-                .print-hidden { display: none !important; }
-                @media print { 
-                    @page { size: ${w}mm ${h}mm; margin: 0; } 
-                    body { min-height: 0; display: block; overflow: hidden; }
-                    svg { width: ${w}mm; height: ${h}mm; }
-                }
-            </style></head><body>${svgElement.outerHTML}</body></html>
-        `);
-        printWin.document.close();
-        printWin.focus();
-        
-        setTimeout(() => { 
-            printWin.print(); 
-            if (zoomSelect) {
-                zoomSelect.value = prevZoom;
-                generateSVG();
-            }
-            endDrag(); 
-        }, 300);
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!isDragging) return;
+        const movedDist = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
+        isDragging = false;
+
+        // 消しゴムモード中のタップ判定（ドラッグではなく静止タップだった場合）
+        if (state.view.interactionMode === 'eraser' && movedDist < 8) {
+          const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+          if (hitEl && hitEl.classList.contains('eraser-hit-target')) {
+            const layerIdx = parseInt(hitEl.dataset.layer, 10);
+            const key = hitEl.dataset.key;
+            togglePrimitiveDelete(layerIdx, key);
+          }
+        }
+      });
+
+      viewport.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          isDragging = false;
+          initialPinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          initialZoom = state.view.zoom;
+        }
+      }, { passive: true });
+
+      viewport.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && initialPinchDist > 0) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const scaleFactor = dist / initialPinchDist;
+          state.view.zoom = Math.min(6.0, Math.max(0.6, initialZoom * scaleFactor));
+          applyViewportLayout();
+        }
+      }, { passive: true });
+
+      viewport.addEventListener('touchend', () => {
+        initialPinchDist = 0;
+      });
+
+      viewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.15 : -0.15;
+        adjustZoom(delta);
+      }, { passive: false });
     }
 
-    function onWindowResize() {
-        const container = document.getElementById('canvas-container');
-        if (!container || !camera || !renderer) return;
-        
-        const width = container.clientWidth;
-        const height = container.clientHeight;
-        if (width === 0 || height === 0) return;
+    window.addEventListener('DOMContentLoaded', () => {
+      setupHoldMoveButtons();
+      setupViewportGestures();
+      refreshAll();
+      // レイアウト確定後に上下余裕を持ったフィットスケールを適用
+      requestAnimationFrame(() => {
+        fitPageToViewport();
+      });
+    });
 
-        camera.aspect = width / height;
-        camera.updateProjectionMatrix();
-        renderer.setSize(width, height);
-    }
-
-    function init3D() {
-        const container = document.getElementById('canvas-container');
-        if (typeof THREE === 'undefined') return;
-        
-        scene = new THREE.Scene();
-        scene.background = new THREE.Color(0xe0e0e0); 
-        
-        let width = container.clientWidth || 500;
-        let height = container.clientHeight || 620;
-
-        camera = new THREE.PerspectiveCamera(45, width / height, 1, 1000);
-        camera.position.set(150, 100, 200);
-        
-        renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setPixelRatio(window.devicePixelRatio);
-        renderer.setSize(width, height);
-        container.appendChild(renderer.domElement);
-        
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
-        scene.add(ambientLight);
-        const dirLight = new THREE.DirectionalLight(0xffffff, 0.5);
-        dirLight.position.set(100, 200, 50);
-        scene.add(dirLight);
-        
-        controls = new THREE.OrbitControls(camera, renderer.domElement);
-        houseGroup = new THREE.Group();
-        scene.add(houseGroup);
-
-        // --- ドラッグ変形用ハンドルの追加 ---
-        const handleGeom = new THREE.SphereGeometry(4, 16, 16);
-        handleSize = new THREE.Mesh(handleGeom, new THREE.MeshBasicMaterial({ color: 0xff3333, depthTest: false }));
-        handleSize.renderOrder = 1;
-        scene.add(handleSize);
-
-        handleRoof = new THREE.Mesh(handleGeom, new THREE.MeshBasicMaterial({ color: 0x3366ff, depthTest: false }));
-        handleRoof.renderOrder = 1;
-        scene.add(handleRoof);
-
-        dragControls = new THREE.DragControls([handleSize, handleRoof], camera, renderer.domElement);
-        dragControls.addEventListener('dragstart', () => { controls.enabled = false; });
-        dragControls.addEventListener('drag', function(event) {
-            let w = parseFloat(document.getElementById('pc-width').value);
-            let d = parseFloat(document.getElementById('pc-depth').value);
-            let h = parseFloat(document.getElementById('pc-wallHeight').value);
-            let rh = parseFloat(document.getElementById('pc-roofHeight').value);
-            let rz = parseFloat(document.getElementById('pc-roofOffset').value);
-
-            if (event.object === handleSize) {
-                w = Math.max(10, event.object.position.x * 2);
-                h = Math.max(10, event.object.position.y);
-                d = Math.max(10, event.object.position.z * 2);
-                document.getElementById('pc-width').value = Math.round(w);
-                document.getElementById('pc-depth').value = Math.round(d);
-                document.getElementById('pc-wallHeight').value = Math.round(h);
-            } else if (event.object === handleRoof) {
-                let maxRz = d / 2 - 1; // ズレの限界値を設定
-                let rzVal = Math.max(-maxRz, Math.min(maxRz, event.object.position.z));
-                event.object.position.z = rzVal;
-                rh = Math.max(5, event.object.position.y - h);
-                event.object.position.x = 0;
-                document.getElementById('pc-roofHeight').value = Math.round(rh);
-                document.getElementById('pc-roofOffset').value = Math.round(rzVal);
-            }
-
-            updateAll();
-        });
-        dragControls.addEventListener('dragend', () => { controls.enabled = true; });
-        // -----------------------------------
-
-        is3DInitialized = true;
-        
-        window.addEventListener('resize', onWindowResize, false);
-        setTimeout(onWindowResize, 100);
-
-        animate3D();
-    }
-
-    function update3D() {
-        if (!houseGroup) return;
-        while(houseGroup.children.length > 0){ 
-            let child = houseGroup.children[0];
-            if(child.geometry) child.geometry.dispose();
-            if(child.material) {
-                if(Array.isArray(child.material)) child.material.forEach(m => m.dispose());
-                else child.material.dispose();
-            }
-            houseGroup.remove(child); 
-        }
-
-        const w = Math.max(1, parseFloat(document.getElementById('pc-width').value) || 1);
-        const d = Math.max(1, parseFloat(document.getElementById('pc-depth').value) || 1);
-        const h = Math.max(1, parseFloat(document.getElementById('pc-wallHeight').value) || 1);
-        const rh = Math.max(1, parseFloat(document.getElementById('pc-roofHeight').value) || 1);
-        const rz = parseFloat(document.getElementById('pc-roofOffset').value) || 0;
-        const gVal = 5; 
-        
-        const material = new THREE.MeshStandardMaterial({ 
-            color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide, 
-            polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
-        });
-        const lineMaterial = new THREE.LineBasicMaterial({ color: 0x333333, linewidth: 2 });
-
-        function addPolygon(vertices, colorHex = 0x333333) {
-            const geo = new THREE.BufferGeometry();
-            const pts = new Float32Array(vertices.length * 3);
-            for(let i=0; i<vertices.length; i++) {
-                pts[i*3] = vertices[i][0];
-                pts[i*3+1] = vertices[i][1];
-                pts[i*3+2] = vertices[i][2];
-            }
-            geo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
-            
-            const indices = [];
-            for(let i=1; i<vertices.length-1; i++) {
-                indices.push(0, i, i+1);
-            }
-            geo.setIndex(indices);
-            geo.computeVertexNormals();
-
-            const mesh = new THREE.Mesh(geo, material);
-            const edges = new THREE.EdgesGeometry(geo);
-            const lines = new THREE.LineSegments(edges, lineMaterial);
-            mesh.add(lines);
-            houseGroup.add(mesh);
-        }
-
-        // 正面壁 (z = d/2)
-        addPolygon([ [-w/2, 0, d/2], [w/2, 0, d/2], [w/2, h, d/2], [-w/2, h, d/2] ]);
-        // 背面壁 (z = -d/2)
-        addPolygon([ [w/2, 0, -d/2], [-w/2, 0, -d/2], [-w/2, h, -d/2], [w/2, h, -d/2] ]);
-        // 右妻壁 (x = w/2)
-        addPolygon([ [w/2, 0, d/2], [w/2, 0, -d/2], [w/2, h, -d/2], [w/2, h+rh, rz], [w/2, h, d/2] ]);
-        // 左妻壁 (x = -w/2)
-        addPolygon([ [-w/2, 0, -d/2], [-w/2, 0, d/2], [-w/2, h, d/2], [-w/2, h+rh, rz], [-w/2, h, -d/2] ]);
-        // 前屋根
-        addPolygon([ [-w/2, h, d/2], [w/2, h, d/2], [w/2, h+rh, rz], [-w/2, h+rh, rz] ]);
-        // 後屋根
-        addPolygon([ [w/2, h, -d/2], [-w/2, h, -d/2], [-w/2, h+rh, rz], [w/2, h+rh, rz] ]);
-        // 底面
-        addPolygon([ [-w/2, 0, -d/2], [w/2, 0, -d/2], [w/2, 0, d/2], [-w/2, 0, d/2] ]);
-
-        const dF = d/2 - rz;
-        const dB = d/2 + rz;
-        const rLenF = Math.sqrt(dF*dF + rh*rh);
-        const rLenB = Math.sqrt(dB*dB + rh*rh);
-        const max_rl = Math.max(rLenF, rLenB);
-
-        const xL = gVal;
-        const x1 = xL + w;
-        const x2 = x1 + d;
-        const x3 = x2 + w;
-        const x4 = x3 + d;
-        const yWT = gVal + max_rl;
-        const yB = yWT + h;
-
-        function map2DTo3D(x, y, offset = 0.5) {
-            let out = new THREE.Vector3();
-            if (x < xL) x = xL; 
-            if (x > x4) x = x4;
-
-            let isWall = (y > yWT);
-            let yWall3D = yB - y; 
-
-            if (x <= x1) { 
-                // 面1: 背面壁 (Z = -d/2) + 後屋根
-                let lx = x - xL; 
-                if (isWall) {
-                    out.set(w/2 - lx, yWall3D, -d/2 - offset);
-                } else {
-                    let slantY = yWT - y; 
-                    let t = rLenB > 0 ? slantY / rLenB : 0; 
-                    let ny = rLenB > 0 ? dB / rLenB : 0;
-                    let nz = rLenB > 0 ? -rh / rLenB : 0; 
-                    out.set(w/2 - lx, h + t * rh + offset * ny, -d/2 + t * dB + offset * nz);
-                }
-            } else if (x <= x2) { 
-                // 面2: 左妻壁 (X = -w/2)
-                let lx = x - x1;
-                out.set(-w/2 - offset, yWall3D, -d/2 + lx);
-            } else if (x <= x3) { 
-                // 面3: 正面壁 (Z = d/2) + 前屋根
-                let lx = x - x2;
-                if (isWall) {
-                    out.set(-w/2 + lx, yWall3D, d/2 + offset);
-                } else {
-                    let slantY = yWT - y; 
-                    let t = rLenF > 0 ? slantY / rLenF : 0; 
-                    let ny = rLenF > 0 ? dF / rLenF : 0;
-                    let nz = rLenF > 0 ? rh / rLenF : 0; 
-                    out.set(-w/2 + lx, h + t * rh + offset * ny, d/2 - t * dF + offset * nz);
-                }
-            } else { 
-                // 面4: 右妻壁 (X = w/2)
-                let lx = x - x3;
-                out.set(w/2 + offset, yWall3D, d/2 - lx);
-            }
-            return out;
-        }
-
-        function create3DLineFrom2D(pts2d, colorHex) {
-            let pts3d = [];
-            const step = 1; 
-            for(let i = 0; i < pts2d.length - 1; i++) {
-                let p1 = pts2d[i];
-                let p2 = pts2d[i+1];
-                let dx = p2.x - p1.x;
-                let dy = p2.y - p1.y;
-                let dist = Math.sqrt(dx*dx + dy*dy);
-                let count = Math.max(1, Math.ceil(dist / step));
-                for(let j = 0; j < count; j++) {
-                    let tx = p1.x + dx * (j/count);
-                    let ty = p1.y + dy * (j/count);
-                    pts3d.push(map2DTo3D(tx, ty));
-                }
-            }
-            pts3d.push(map2DTo3D(pts2d[pts2d.length-1].x, pts2d[pts2d.length-1].y));
-            const geo = new THREE.BufferGeometry().setFromPoints(pts3d);
-            return new THREE.Line(geo, new THREE.LineBasicMaterial({ color: colorHex }));
-        }
-
-        windows.forEach(win => {
-            let obj3D = new THREE.Group();
-            const { mainPts, hingePts, extraPaths } = getTransformedPoints(win);
-
-            if (mainPts && mainPts.length > 0) {
-                obj3D.add(create3DLineFrom2D(mainPts, 0x000000));
-            }
-            if (hingePts && hingePts.length > 0) {
-                obj3D.add(create3DLineFrom2D(hingePts, 0xff00ff));
-            }
-            if (extraPaths && extraPaths.length > 0) {
-                extraPaths.forEach(p => {
-                    obj3D.add(create3DLineFrom2D(p, 0x000000));
-                });
-            }
-            houseGroup.add(obj3D);
-        });
-
-        // --- ハンドル位置の更新 ---
-        if (handleSize && handleRoof) {
-            handleSize.position.set(w/2, h, d/2);
-            handleRoof.position.set(0, h + rh, rz);
-        }
-        // --------------------------
-
-        controls.target.set(0, h/2, 0);
-    }
-
-    function animate3D() {
-        if (!is3DInitialized) return;
-        requestAnimationFrame(animate3D);
-        controls.update(); 
-        renderer.render(scene, camera);
-    }
-</script>
+    window.addEventListener('resize', () => {
+      applyViewportLayout();
+    });
+  </script>
 </body>
 </html>
